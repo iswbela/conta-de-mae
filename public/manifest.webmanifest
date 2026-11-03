@@ -1,0 +1,12 @@
+{
+  "id": "/",
+  "name": "Conta de Mãe",
+  "short_name": "Conta de Mãe",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f7f2",
+  "theme_color": "#345c48",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
