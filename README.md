@@ -34,18 +34,22 @@ Valores são centavos inteiros. Compra gera saída uma vez; venda só gera entra
 2. Copiar `.env.example` para `.env.local` e preencher a configuração pública do app web.
 3. Publicar `firestore.rules` na aba Regras do Firestore. Não usar regras abertas.
 4. Adicionar localhost e o futuro domínio aos domínios autorizados do Authentication.
-5. Entrar uma vez com Google e copiar o UID em Authentication > Users.
+5. Entrar uma vez com Google. A tela de conta não autorizada mostra o código (UID) com botão para copiar; ele também aparece em Authentication > Users.
 6. Pelo console, criar `allowedUsers/UID`, com um campo qualquer para materializar o documento. A existência do documento autoriza; excluí-lo revoga acesso.
 7. Reiniciar o servidor após alterar o ambiente.
 
-Cada conta acessa somente `users/UID/records`. A lista de autorizados é administrada no console. Não colocar credenciais administrativas no frontend. Publicação e vínculo com GitHub ainda não realizados.
+Cada conta acessa somente `users/UID/records`. As regras validam cada campo do registro da mesma forma que o aplicativo. A lista de autorizados é administrada no console. Não colocar credenciais administrativas no frontend. Publicação e vínculo com GitHub ainda não realizados.
+
+## Emuladores locais
+
+Para testar login e Firestore sem um projeto real, use os emuladores do Firebase (Firebase CLI e Java 11+): `npx firebase-tools emulators:start` e defina `VITE_FIREBASE_EMULATORS=true` em `.env.local`. O aplicativo usa então o projeto `demo-conta-de-mae`, que não alcança dados reais. Crie `allowedUsers/UID` pela interface do emulador (http://127.0.0.1:4000). A opção só vale em `npm run dev`.
 
 ## Verificação desta versão
 
-27 testes automatizados e compilação aprovados. Teste no navegador: cadastro, venda pendente, recebimento, despesa, persistência após recarga, cancelamento de venda, download CSV, download JSON e restauração. Layout inspecionado em larguras de celular e desktop. Dados utilizados foram fictícios, em uma demonstração separada.
+36 testes automatizados e compilação aprovados. Teste no navegador: cadastro, venda pendente, recebimento, despesa, persistência após recarga, cancelamento de venda, download CSV, download JSON e restauração. Layout inspecionado em larguras de celular e desktop. Dados utilizados foram fictícios, em uma demonstração separada.
 
 A auditoria de dependências encontrou uma vulnerabilidade transitiva no gRPC utilizado pelo SDK Firebase em Node. Um override compatível dentro da versão principal 1 seleciona a versão corrigida; a instalação passou a reportar zero vulnerabilidades. O aplicativo web não executa um servidor gRPC.
 
 ## Limites atuais
 
-Login real e regras do Firebase não foram validados contra um projeto configurado. Alterações simultâneas no Firestore ainda seguem a última gravação. Exclusões não têm lixeira; baixe cópias antes de remover dados. A restauração para a nuvem não está disponível. Sem fotos, parcelas ou operação offline real. O manifesto web inicial não garante instalação em todos os dispositivos. O pacote de produção ainda inclui o SDK Firebase no carregamento inicial.
+Login real e regras do Firebase não foram validados contra um projeto configurado. Gravações no Firestore usam transação e recusam salvar quando o registro mudou em outro aparelho; por isso exigem conexão. Exclusões não têm lixeira; baixe cópias antes de remover dados. A restauração para a nuvem não está disponível. Sem fotos, parcelas ou operação offline real. O manifesto web inicial não garante instalação em todos os dispositivos. O pacote de produção ainda inclui o SDK Firebase no carregamento inicial.

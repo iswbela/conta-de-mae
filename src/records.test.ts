@@ -8,6 +8,7 @@ import {
   readBackup,
   createSale,
   validDate,
+  sameRecord,
 } from "./records";
 const piece: Record = {
   id: "test-1",
@@ -86,5 +87,18 @@ describe("integridade dos registros", () => {
     };
     validateRecord(reverted);
     expect(movements([reverted])).toHaveLength(1);
+  });
+});
+describe("comparação de registros", () => {
+  it("ignora a ordem dos campos vinda do Firestore", () => {
+    const reordered = Object.fromEntries(Object.entries(piece).reverse());
+    expect(sameRecord(reordered, piece)).toBe(true);
+  });
+  it("trata campos indefinidos como ausentes", () =>
+    expect(sameRecord({ ...piece, saleChannel: undefined }, piece)).toBe(true));
+  it("detecta alteração e registro inexistente", () => {
+    expect(sameRecord({ ...piece, cost: 1 }, piece)).toBe(false);
+    expect(sameRecord(undefined, piece)).toBe(false);
+    expect(sameRecord(undefined, undefined)).toBe(true);
   });
 });

@@ -8,17 +8,15 @@ import {
   LogOut,
 } from "lucide-react";
 import {
-  auth,
-  db,
-  GoogleAuthProvider,
-  signInWithPopup,
-  signOut,
-  collection,
-  onSnapshot,
-  doc,
-  setDoc,
-  deleteDoc,
-} from "./firebase";
+  cloudReady,
+  watchUser,
+  signIn,
+  signOutUser,
+  watchRecords,
+  saveRecord,
+} from "./cloud";
+import { emulated } from "./firebase";
+import { accessDenied, authMessage, cloudMessage } from "./firebaseErrors";
 import {
   type Record,
   money,
@@ -63,6 +61,8 @@ const empty = (): Record => ({
 });
 export default function App() {
   const [uid, setUid] = useState(""),
+    [authReady, setAuthReady] = useState(false),
+    [denied, setDenied] = useState(false),
     [demo, setDemo] = useState(false),
     [tab, setTab] = useState("Resumo"),
     [records, setRecords] = useState<Record[]>([]),
@@ -92,13 +92,15 @@ export default function App() {
   };
   useEffect(
     () =>
-      auth?.onAuthStateChanged((u) => {
+      watchUser((u) => {
         setUid(u?.uid || "");
+        setAuthReady(true);
       }),
     [],
   );
   useEffect(() => {
     setLoadFailed(false);
+    setDenied(false);
     setError("");
     setRecords([]);
     if (demo) {
@@ -120,28 +122,24 @@ export default function App() {
       window.addEventListener("storage", sync);
       return () => window.removeEventListener("storage", sync);
     }
-    if (uid && db)
-      return onSnapshot(
-        collection(db, "users", uid, "records"),
-        (s) => {
-          try {
-            const loaded = s.docs.map((d) => d.data());
-            loaded.forEach(validateRecord);
-            setRecords(loaded as Record[]);
-            setLoadFailed(false);
-          } catch {
-            setLoadFailed(true);
-            setError(
-              "Há registros inválidos. Não foi possível carregar as contas.",
-            );
-          }
+    if (uid && cloudReady)
+      return watchRecords(
+        uid,
+        (loaded) => {
+          setRecords(loaded);
+          setLoadFailed(false);
+          setError("");
         },
-        () => {
+        (err) => {
           setRecords([]);
           setLoadFailed(true);
-          setError(
-            "Acesso não autorizado ou conexão indisponível. Verifique a configuração da conta.",
-          );
+          if (accessDenied(err)) setDenied(true);
+          else
+            setError(
+              err instanceof Error && !("code" in err)
+                ? "Há registros inválidos. Não foi possível carregar as contas."
+                : cloudMessage(err),
+            );
         },
       );
   }, [uid, demo]);
@@ -162,19 +160,14 @@ export default function App() {
         localStorage.setItem(DEMO_KEY, JSON.stringify(next));
         setRecords(next);
       } else {
-        if (!db || !uid) throw Error("Entre na sua conta.");
-        if (remove) await deleteDoc(doc(db, "users", uid, "records", r.id));
-        else await setDoc(doc(db, "users", uid, "records", r.id), r);
+        if (!uid) throw Error("Entre na sua conta.");
+        await saveRecord(uid, r, original.current, remove);
       }
       setEdit(null);
       setNotice(remove ? "Registro excluído." : "Registro salvo.");
       return true;
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Não foi possível salvar. Tente novamente.",
-      );
+      setError(cloudMessage(err));
       return false;
     } finally {
       setBusy(false);
@@ -195,6 +188,53 @@ export default function App() {
     pieces = records.filter((r) => r.kind === "piece"),
     available = pieces.filter((r) => r.sale === null),
     sold = pieces.filter((r) => r.sale !== null);
+  const leave = () => {
+    setDemo(false);
+    setRecords([]);
+    setEdit(null);
+    setQuick(null);
+    setError("");
+    setNotice("");
+    void signOutUser();
+  };
+  if (!authReady && !demo)
+    return (
+      <main className="login">
+        <div className="brand">
+          <Heart /> Conta de Mãe
+        </div>
+        <p role="status">Carregando…</p>
+      </main>
+    );
+  if (uid && !demo && denied)
+    return (
+      <main className="login">
+        <div className="brand">
+          <Heart /> Conta de Mãe
+        </div>
+        <h1>Conta ainda não autorizada.</h1>
+        <p className="intro">
+          Peça ao responsável para liberar o acesso informando o código abaixo.
+        </p>
+        <p>
+          <code>{uid}</code>
+        </p>
+        <button
+          className="secondary"
+          onClick={() =>
+            void navigator.clipboard
+              ?.writeText(uid)
+              .then(() => setNotice("Código copiado."))
+          }
+        >
+          Copiar código
+        </button>
+        <button className="secondary" onClick={leave}>
+          <LogOut size={16} /> Sair
+        </button>
+        <p role="status">{notice}</p>
+      </main>
+    );
   if (!uid && !demo)
     return (
       <main className="login">
@@ -215,17 +255,21 @@ export default function App() {
         </p>
         <button
           className="primary"
-          disabled={!auth}
+          disabled={!cloudReady || busy}
           onClick={() => {
-            if (auth)
-              signInWithPopup(auth, new GoogleAuthProvider()).catch(() =>
-                setError("Não foi possível entrar. Tente novamente."),
-              );
+            setError("");
+            setBusy(true);
+            signIn()
+              .catch((err) => setError(authMessage(err)))
+              .finally(() => setBusy(false));
           }}
         >
           Entrar com Google
         </button>
-        {!auth && <p>O acesso real aguarda a configuração do Firebase.</p>}
+        {!cloudReady && (
+          <p>O acesso real aguarda a configuração do Firebase.</p>
+        )}
+        {emulated && <p>Emuladores locais do Firebase ativos.</p>}
         <button className="secondary" onClick={() => setDemo(true)}>
           Explorar demonstração
         </button>
@@ -259,18 +303,7 @@ export default function App() {
           })}
         </nav>
         <small>Suas peças. Suas conquistas.</small>
-        <button
-          className="secondary"
-          onClick={() => {
-            setDemo(false);
-            setRecords([]);
-            setEdit(null);
-            setQuick(null);
-            setError("");
-            setNotice("");
-            if (auth) void signOut(auth);
-          }}
-        >
+        <button className="secondary" onClick={leave}>
           <LogOut size={16} /> Sair
         </button>
       </aside>

@@ -1,36 +1,31 @@
 import { initializeApp } from "firebase/app";
+import { connectAuthEmulator, getAuth } from "firebase/auth";
 import {
-  getAuth,
-  GoogleAuthProvider,
-  signInWithPopup,
-  signOut,
-} from "firebase/auth";
-import {
-  getFirestore,
-  collection,
-  onSnapshot,
-  doc,
-  setDoc,
-  deleteDoc,
+  connectFirestoreEmulator,
+  initializeFirestore,
 } from "firebase/firestore";
-const configured = !!import.meta.env.VITE_FIREBASE_API_KEY;
+const env = import.meta.env;
+// Emuladores locais usam um projeto "demo-", que nunca alcança dados reais.
+export const emulated = env.DEV && env.VITE_FIREBASE_EMULATORS === "true";
+const configured = emulated || !!env.VITE_FIREBASE_API_KEY;
 const app = configured
-  ? initializeApp({
-      apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-      authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-      projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-      appId: import.meta.env.VITE_FIREBASE_APP_ID,
-    })
+  ? initializeApp(
+      emulated
+        ? { apiKey: "demo-key", projectId: "demo-conta-de-mae" }
+        : {
+            apiKey: env.VITE_FIREBASE_API_KEY,
+            authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
+            projectId: env.VITE_FIREBASE_PROJECT_ID,
+            appId: env.VITE_FIREBASE_APP_ID,
+          },
+    )
   : null;
 export const auth = app ? getAuth(app) : null;
-export const db = app ? getFirestore(app) : null;
-export {
-  GoogleAuthProvider,
-  signInWithPopup,
-  signOut,
-  collection,
-  onSnapshot,
-  doc,
-  setDoc,
-  deleteDoc,
-};
+export const db = app
+  ? initializeFirestore(app, { ignoreUndefinedProperties: true })
+  : null;
+if (emulated && auth && db) {
+  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+  connectFirestoreEmulator(db, "127.0.0.1", 8080);
+}
+if (auth) auth.languageCode = "pt-BR";
