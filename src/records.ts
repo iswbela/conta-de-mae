@@ -74,6 +74,17 @@ export function parseRecords(raw: string): Record[] {
   }
   return result;
 }
+// Compara sem depender da ordem dos campos, que o Firestore não preserva.
+const canonical = (r: object | undefined) =>
+  r === undefined
+    ? ""
+    : JSON.stringify(
+        Object.entries(r)
+          .filter(([, v]) => v !== undefined)
+          .sort(([a], [b]) => (a < b ? -1 : 1)),
+      );
+export const sameRecord = (a: object | undefined, b: object | undefined) =>
+  canonical(a) === canonical(b);
 export function changeRecords(
   current: Record[],
   next: Record,
@@ -82,7 +93,7 @@ export function changeRecords(
 ) {
   validateRecord(next);
   const existing = current.find((r) => r.id === next.id);
-  if (JSON.stringify(existing) !== JSON.stringify(original))
+  if (!sameRecord(existing, original))
     throw Error(
       "Este registro mudou em outra aba. Feche e abra novamente antes de salvar.",
     );
