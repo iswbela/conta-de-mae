@@ -23,7 +23,7 @@ export function fitSize(width: number, height: number, max = MAX_SIDE) {
 export const photoPath = (owner: string | null, recordId: string) =>
   `${owner ? `users/${owner}/photos` : "demo"}/${recordId}/${crypto.randomUUID()}.jpg`;
 // Reduz e comprime em JPEG até caber em MAX_BYTES.
-export async function compress(file: File): Promise<Blob> {
+export async function compress(file: Blob): Promise<Blob> {
   if (!file.type.startsWith("image/"))
     throw Error("Escolha um arquivo de imagem.");
   const image = await createImageBitmap(file, {

@@ -959,6 +959,10 @@ fieldset.plain > legend {
 .screen-alerts {
   padding: 16px 16px 0;
 }
+.import-bar {
+  display: grid;
+  gap: 8px;
+}
 .footnote {
   padding: 0 4px;
   font-size: 12px;

@@ -1,17 +1,20 @@
 import { useEffect, useState } from "react";
+import { Download } from "lucide-react";
 import {
   type Record,
   type Store,
   cents,
   centsOrNull,
   fieldValue,
+  matchesText,
   money,
   signed,
   today,
 } from "../domain";
 import { MoneyField, Preview, Section } from "../ui";
 import { PhotoEditor } from "../PhotoViews";
-import { type PhotoItem } from "../photos";
+import { type PhotoItem, MAX_PHOTOS } from "../photos";
+import ImportDialog, { type ImportResult } from "../ImportDialog";
 import {
   type Place,
   ListingField,
@@ -64,6 +67,8 @@ export default function EditarPeca({
     [paid, setPaid] = useState(!!record.received),
     [received, setReceived] = useState(record.received || today()),
     [problem, setProblem] = useState(""),
+    [importing, setImporting] = useState(false),
+    [imported, setImported] = useState(""),
     [photos, setPhotos] = useState<PhotoItem[]>(
       (record.photos ?? []).map((path) => ({ path })),
     );
@@ -74,6 +79,23 @@ export default function EditarPeca({
         .querySelector(".form-screen .alert")
         ?.scrollIntoView({ block: "center" });
   }, [problem, error]);
+  // Preenche o que veio do anúncio; o resto do formulário fica como está.
+  const applyImport = (r: ImportResult) => {
+    if (r.title) setName(r.title);
+    if (r.price !== null) setListPrice(fieldValue(r.price));
+    setPhotos((current) => [...current, ...r.photos].slice(0, MAX_PHOTOS));
+    const store = stores.find((s) => matchesText(s.name, r.site.name));
+    if (store && !listing.includes(store.id))
+      setListing([...listing, store.id]);
+    setImported(
+      `Importado do ${r.site.name}. Confira os dados antes de cadastrar.` +
+        (r.missing === 1
+          ? " Uma foto não pôde ser trazida."
+          : r.missing > 1
+            ? ` ${r.missing} fotos não puderam ser trazidas.`
+            : ""),
+    );
+  };
   const saleCents = centsOrNull(sale),
     feesCents = centsOrNull(fees || "0"),
     costCents = centsOrNull(cost);
@@ -163,6 +185,23 @@ export default function EditarPeca({
         }}
       >
         <fieldset className="plain form-sections" disabled={busy}>
+          {isNew && (
+            <div className="import-bar">
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => setImporting(true)}
+              >
+                <Download size={18} aria-hidden="true" />
+                Importar de um anúncio
+              </button>
+              {imported && (
+                <p className="footnote" role="status">
+                  {imported}
+                </p>
+              )}
+            </div>
+          )}
           <Section
             id="sec-fotos"
             title="Fotos"
@@ -399,6 +438,15 @@ export default function EditarPeca({
           )}
         </fieldset>
       </form>
+      {importing && (
+        <ImportDialog
+          owner={owner}
+          recordId={record.id}
+          room={MAX_PHOTOS - photos.length}
+          onImport={applyImport}
+          onClose={() => setImporting(false)}
+        />
+      )}
       <div className="footer-bar">
         <button
           type="submit"

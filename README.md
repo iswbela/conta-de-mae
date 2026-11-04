@@ -21,6 +21,7 @@ Node.js 22.12+ ou 24+. Instale com `npm install` e inicie com `npm run dev`.
 - Painéis próprios para registrar venda, confirmar recebimento e lançar despesas ou entradas avulsas.
 - Cadastro de lojas (brechós, bazares, feiras, sites, redes) em Configurações, escolhidas com busca em "Onde comprou" e "Onde vendeu", com opção de nome livre. Lojas em uso não podem ser excluídas.
 - Preço anunciado e lugares de anúncio por peça: o Estoque mostra o preço anunciado, e "Registrar venda" já vem com esse preço e com a primeira loja do anúncio. O valor de compra aparece só no detalhe e na edição.
+- Importação de anúncio na tela de nova peça: "Importar de um anúncio", escolha do site (por enquanto, Enjoei) e colagem do link, sozinho ou na mensagem de compartilhar. O formulário recebe o título, o preço de venda do anúncio como preço anunciado e até 4 fotos, já reduzidas, sem sair da tela; se houver uma loja cadastrada com o nome do site, ela entra nos lugares de anúncio. Nada é gravado até tocar em "Cadastrar peça".
 - Até 4 fotos por peça, reduzidas no aparelho para no máximo 1280 px e cerca de 200 KB antes do envio. Na conta real ficam no Firebase Storage; na demonstração, no IndexedDB do navegador. A primeira foto aparece nas listas.
 - Na primeira abertura após a atualização, os textos de origem e canal já registrados viram lojas vinculadas às peças; os textos continuam guardados.
 - Exportação CSV de peças (em Configurações) e de movimentações, com proteção contra fórmulas.
@@ -46,16 +47,20 @@ Valores são centavos inteiros. Compra gera saída uma vez; venda só gera entra
 
 Cada conta acessa somente `users/UID/records`, `users/UID/stores` e, no Storage, `users/UID/photos`. As regras validam cada campo do registro da mesma forma que o aplicativo. A lista de autorizados é administrada no console. Não colocar credenciais administrativas no frontend. Publicação e vínculo com GitHub ainda não realizados.
 
+## Importação de anúncios
+
+O Enjoei não aceita chamadas diretas do navegador, então a leitura passa pelo endereço `/api/importar` do próprio app, tratado em `src/importarServidor.ts`. Ele só alcança `pages.enjoei.com.br` (dados públicos do anúncio) e `photos.enjoei.com.br` (fotos) e não recebe dados da conta. Em `npm run dev` e `npm run preview`, o Vite atende esse endereço. Na publicação em Cloudflare Pages, `functions/api/importar.ts` faz o mesmo papel; em outra hospedagem, é preciso ligar `handleImport` a uma função equivalente.
+
 ## Emuladores locais
 
 Para testar login, Firestore e Storage sem um projeto real, use os emuladores do Firebase (Firebase CLI e Java 11+): `npx firebase-tools emulators:start` e defina `VITE_FIREBASE_EMULATORS=true` em `.env.local`. O aplicativo usa então o projeto `demo-conta-de-mae`, que não alcança dados reais. Crie `allowedUsers/UID` pela interface do emulador (http://127.0.0.1:4000). A opção só vale em `npm run dev`.
 
 ## Verificação desta versão
 
-53 testes automatizados e compilação aprovados. Teste no navegador (demonstração, 390 px e desktop): registro de venda, recebimento, edição com validação, desfazer venda, despesa avulsa, filtro mês a mês, escolha de período e retorno do foco ao fechar painéis. Layout inspecionado em larguras de celular e desktop. Dados utilizados foram fictícios, em uma demonstração separada.
+80 testes automatizados e compilação aprovados. Importação testada no navegador com um anúncio público do Enjoei, na demonstração. Teste no navegador (demonstração, 390 px e desktop): registro de venda, recebimento, edição com validação, desfazer venda, despesa avulsa, filtro mês a mês, escolha de período e retorno do foco ao fechar painéis. Layout inspecionado em larguras de celular e desktop. Dados utilizados foram fictícios, em uma demonstração separada.
 
 A auditoria de dependências encontrou uma vulnerabilidade transitiva no gRPC utilizado pelo SDK Firebase em Node. Um override compatível dentro da versão principal 1 seleciona a versão corrigida; a instalação passou a reportar zero vulnerabilidades. O aplicativo web não executa um servidor gRPC.
 
 ## Limites atuais
 
-Login real (Google e e-mail/senha), envio de fotos ao Storage e regras do Firebase não foram validados contra um projeto configurado nem contra os emuladores. Gravações no Firestore usam transação e recusam salvar quando o registro mudou em outro aparelho; por isso exigem conexão. Exclusões não têm lixeira; baixe cópias antes de remover dados. A restauração para a nuvem não está disponível. Sem parcelas ou operação offline real. A cópia JSON guarda os caminhos das fotos, não as imagens. O manifesto web inicial não garante instalação em todos os dispositivos. O pacote de produção ainda inclui o SDK Firebase no carregamento inicial.
+A importação depende do formato público dos anúncios do Enjoei e pode parar se o site mudar; a função para Cloudflare Pages não foi testada publicada. Login real (Google e e-mail/senha), envio de fotos ao Storage e regras do Firebase não foram validados contra um projeto configurado nem contra os emuladores. Gravações no Firestore usam transação e recusam salvar quando o registro mudou em outro aparelho; por isso exigem conexão. Exclusões não têm lixeira; baixe cópias antes de remover dados. A restauração para a nuvem não está disponível. Sem parcelas ou operação offline real. A cópia JSON guarda os caminhos das fotos, não as imagens. O manifesto web inicial não garante instalação em todos os dispositivos. O pacote de produção ainda inclui o SDK Firebase no carregamento inicial.
