@@ -12,15 +12,17 @@ Node.js 22.12+ ou 24+. Instale com `npm install` e inicie com `npm run dev`.
 
 ## Recursos disponíveis
 
-- Resumo de entradas, pagamentos, resultado das vendas e pendências por período.
-- Cadastro e edição de peças; custo desconhecido permitido para estoque antigo.
-- Busca sem acentos e filtros de situação no estoque.
-- Formulário próprio para registrar venda e outro para confirmar recebimento.
+- Interface para celular, com barra de abas (Resumo, Estoque, Movimentações) e a mesma coluna centralizada em telas largas.
+- Resumo do período: quanto entrou, saiu e sobrou, o que falta receber, últimas vendas, estoque e movimentações recentes.
+- Estoque separado em à venda, vendidas com recebimento pendente e vendidas e pagas, com busca sem acentos e aviso de peças paradas há mais de 60 dias.
+- Movimentações com gráfico mês a mês, divisão das saídas entre compras de peças e despesas avulsas, e histórico filtrável.
+- Detalhe da peça com situação em etapas, valores, desfazer venda e exclusão com confirmação.
+- Painéis próprios para registrar venda, confirmar recebimento e lançar despesas ou entradas avulsas.
 - Canal da venda separado da origem da compra.
-- Despesas e entradas avulsas; correção de registros e desfazer venda.
-- Exportação CSV de peças e movimentações, com proteção contra fórmulas.
+- Exportação CSV de peças (em Configurações) e de movimentações, com proteção contra fórmulas.
 - Cópia JSON completa; restauração validada e confirmada na demonstração.
-- Janelas com foco contido, fechamento por Escape e retorno ao botão de origem.
+- Painéis com foco contido, fechamento por Escape e retorno ao botão de origem.
+- Endereços próprios para cada tela, que funcionam com o botão voltar e ao recarregar.
 
 A demonstração grava somente na chave `conta-mae-demo` do navegador. Dados inválidos são preservados e bloqueiam novas gravações até uma restauração válida. Abas recebem atualizações locais e conflitos no mesmo registro são rejeitados. A restauração substitui os dados da demonstração; a interface apresenta a quantidade de registros antes da confirmação. Cópias contêm todos os dados: guarde-as em local privado.
 
@@ -46,7 +48,7 @@ Para testar login e Firestore sem um projeto real, use os emuladores do Firebase
 
 ## Verificação desta versão
 
-36 testes automatizados e compilação aprovados. Teste no navegador: cadastro, venda pendente, recebimento, despesa, persistência após recarga, cancelamento de venda, download CSV, download JSON e restauração. Layout inspecionado em larguras de celular e desktop. Dados utilizados foram fictícios, em uma demonstração separada.
+53 testes automatizados e compilação aprovados. Teste no navegador (demonstração, 390 px e desktop): registro de venda, recebimento, edição com validação, desfazer venda, despesa avulsa, filtro mês a mês, escolha de período e retorno do foco ao fechar painéis. Layout inspecionado em larguras de celular e desktop. Dados utilizados foram fictícios, em uma demonstração separada.
 
 A auditoria de dependências encontrou uma vulnerabilidade transitiva no gRPC utilizado pelo SDK Firebase em Node. Um override compatível dentro da versão principal 1 seleciona a versão corrigida; a instalação passou a reportar zero vulnerabilidades. O aplicativo web não executa um servidor gRPC.
 

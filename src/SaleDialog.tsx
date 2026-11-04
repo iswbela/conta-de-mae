@@ -1,165 +1,247 @@
 import { useState } from "react";
 import Dialog from "./Dialog";
-import { type Record, money, profit } from "./domain";
+import {
+  type Record,
+  centsOrNull,
+  money,
+  net,
+  profit,
+  shortDate,
+  signed,
+  today,
+} from "./domain";
 import { createSale } from "./records";
-export default function SaleDialog({
-  record,
-  mode,
-  onClose,
-  onSave,
-  saveError = "",
-}: {
+import { DateChoice, MoneyField, Preview, Thumb } from "./ui";
+type Props = {
   record: Record;
-  mode: "sale" | "receive";
   onClose: () => void;
   onSave: (r: Record) => Promise<boolean>;
   saveError?: string;
-}) {
-  const today = new Date();
-  const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+};
+function useSubmit(onSave: Props["onSave"], onClose: () => void) {
   const [error, setError] = useState(""),
-    [busy, setBusy] = useState(false),
-    [price, setPrice] = useState(
-      record.sale === null ? "" : String(record.sale / 100),
-    ),
-    [fees, setFees] = useState(String(record.fees / 100)),
-    [paid, setPaid] = useState(mode === "receive" || !!record.received);
-  const preview =
-    Number(price.replace(",", ".")) * 100 -
-    Number(fees.replace(",", ".")) * 100 -
-    (record.cost ?? 0);
+    [busy, setBusy] = useState(false);
+  const submit = async (build: () => Record) => {
+    setError("");
+    try {
+      const next = build();
+      setBusy(true);
+      if (await onSave(next)) onClose();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { error, busy, submit };
+}
+// Registrar venda: usa createSale, que valida e tira a reserva.
+export default function SaleDialog({
+  record,
+  onClose,
+  onSave,
+  saveError = "",
+}: Props) {
+  const { error, busy, submit } = useSubmit(onSave, onClose);
+  const [price, setPrice] = useState(""),
+    [fees, setFees] = useState("0"),
+    [channel, setChannel] = useState(record.saleChannel || ""),
+    [date, setDate] = useState(today()),
+    [paid, setPaid] = useState(false),
+    [received, setReceived] = useState(today());
+  const priceCents = centsOrNull(price),
+    feesCents = centsOrNull(fees || "0");
+  const receives =
+    priceCents !== null && feesCents !== null ? priceCents - feesCents : null;
+  const result =
+    receives !== null && record.cost !== null ? receives - record.cost : null;
   return (
     <Dialog
-      title={mode === "sale" ? "Registrar venda" : "Registrar recebimento"}
+      title="Registrar venda"
+      description="Conte como foi a venda. A peça sai do estoque ao salvar."
       onClose={onClose}
       busy={busy}
     >
       <form
-        onSubmit={async (e) => {
+        className="sheet-form"
+        onSubmit={(e) => {
           e.preventDefault();
-          setError("");
-          const f = new FormData(e.currentTarget);
-          try {
-            const next =
-              mode === "receive"
-                ? { ...record, received: String(f.get("received")) }
-                : createSale(
-                    record,
-                    price,
-                    fees,
-                    String(f.get("date")),
-                    paid ? String(f.get("received")) : "",
-                    String(f.get("channel")),
-                  );
-            setBusy(true);
-            if (await onSave(next)) onClose();
-            else
-              setError(
-                "Não foi possível salvar. Feche a janela e confira o aviso na página.",
-              );
-          } catch (err) {
-            setError((err as Error).message);
-          } finally {
-            setBusy(false);
-          }
+          void submit(() =>
+            createSale(
+              record,
+              price.trim(),
+              fees.trim(),
+              date,
+              paid ? received : "",
+              channel,
+            ),
+          );
         }}
       >
-        <h2>{mode === "sale" ? "Mais uma venda!" : "Confirmar recebimento"}</h2>
-        <p>{record.name}</p>
-        <fieldset disabled={busy}>
-          {mode === "sale" ? (
-            <>
-              <label>
-                Preço de venda (R$)
-                <input
-                  required
-                  inputMode="decimal"
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  autoFocus
-                />
-              </label>
-              <label>
-                Taxas e custos descontados (R$)
-                <input
-                  required
-                  inputMode="decimal"
-                  value={fees}
-                  onChange={(e) => setFees(e.target.value)}
-                />
-              </label>
-              <label>
-                Canal da venda
-                <input
-                  name="channel"
-                  defaultValue={record.saleChannel || ""}
-                  list="channels"
-                  maxLength={200}
-                />
-              </label>
-              <datalist id="channels">
-                <option>Enjoei</option>
-                <option>WhatsApp</option>
-                <option>Facebook</option>
-                <option>Loja física</option>
-                <option>Outro</option>
-              </datalist>
-              <label>
-                Data da venda
-                <input
-                  required
-                  type="date"
-                  name="date"
-                  defaultValue={record.saleDate || date}
-                />
-              </label>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={paid}
-                  onChange={(e) => setPaid(e.target.checked)}
-                />
-                Já recebi o dinheiro
-              </label>
-              <div className="sale-preview">
-                Resultado estimado:{" "}
-                <strong>
-                  {record.cost === null
-                    ? "Custo não informado"
-                    : price.trim() && Number.isFinite(preview)
-                      ? money(Math.round(preview))
-                      : "—"}
-                </strong>
-              </div>
-            </>
-          ) : (
-            <p>
-              Valor líquido:{" "}
-              <strong>{money(record.sale! - record.fees)}</strong>
-              {profit(record)! < 0 ? " · Venda com prejuízo" : ""}
+        <div className="piece-card">
+          <Thumb />
+          <span>
+            <strong>{record.name}</strong>
+            <small>
+              {record.cost === null
+                ? "Sem valor de compra"
+                : "Comprada por " + money(record.cost)}
+            </small>
+          </span>
+        </div>
+        <fieldset className="group" disabled={busy}>
+          <MoneyField
+            label="Por quanto vendeu"
+            large
+            required
+            value={price}
+            onChange={setPrice}
+          />
+          <MoneyField
+            label="Taxas descontadas"
+            value={fees}
+            onChange={setFees}
+            hint="Comissão da plataforma ou outros descontos. Deixe 0 se não teve."
+          />
+          <label className="field">
+            Onde vendeu
+            <input
+              maxLength={200}
+              value={channel}
+              onChange={(e) => setChannel(e.target.value)}
+            />
+          </label>
+          <DateChoice legend="Quando vendeu" value={date} onChange={setDate} />
+          <label className="check-card amber">
+            <input
+              type="checkbox"
+              checked={paid}
+              onChange={(e) => setPaid(e.target.checked)}
+            />
+            <span>
+              <strong>Já recebi o dinheiro</strong>
+              <small>
+                Se ainda não caiu, deixe desmarcado. A venda fica em “Falta
+                receber”.
+              </small>
+            </span>
+          </label>
+          {paid && (
+            <DateChoice
+              legend="Quando recebeu"
+              value={received}
+              onChange={setReceived}
+            />
+          )}
+          <Preview>
+            <div>
+              <span>Você recebe</span>
+              <strong>{receives === null ? "—" : money(receives)}</strong>
+            </div>
+            <div>
+              <span>Lucro</span>
+              <strong
+                className={
+                  result !== null && result < 0 ? "negative" : "positive"
+                }
+              >
+                {result === null
+                  ? record.cost === null
+                    ? "não calculado"
+                    : "—"
+                  : signed(result)}
+              </strong>
+            </div>
+            <small>
+              {record.cost === null
+                ? "A peça não tem valor de compra, então o lucro não é calculado."
+                : "Considerando o valor de compra da peça."}
+            </small>
+          </Preview>
+          {(saveError || error) && (
+            <p className="alert" role="alert">
+              {saveError || error}
             </p>
           )}
-          {paid && (
-            <label>
-              Data do recebimento
-              <input
-                required
-                type="date"
-                name="received"
-                defaultValue={record.received || date}
-              />
-            </label>
-          )}
-          {(saveError || error) && <p role="alert">{saveError || error}</p>}
-          <div className="actions">
-            <button className="primary">
-              {busy
-                ? "Salvando…"
-                : mode === "sale"
-                  ? "Salvar venda"
-                  : "Confirmar recebimento"}
+          <div className="sheet-actions">
+            <button className="button primary">
+              {busy ? "Salvando…" : "Salvar venda"}
             </button>
-            <button type="button" className="secondary" onClick={onClose}>
+            <button type="button" className="button ghost" onClick={onClose}>
+              Cancelar
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    </Dialog>
+  );
+}
+// Confirmar recebimento de uma venda que estava em "falta receber".
+export function ReceiveDialog({
+  record,
+  onClose,
+  onSave,
+  saveError = "",
+}: Props) {
+  const { error, busy, submit } = useSubmit(onSave, onClose);
+  const [received, setReceived] = useState(today());
+  const result = profit(record);
+  return (
+    <Dialog
+      title="Recebi o dinheiro"
+      description="Confirme quando o valor desta venda caiu. Ele passa a contar em “Entrou”."
+      onClose={onClose}
+      busy={busy}
+    >
+      <form
+        className="sheet-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit(() => ({ ...record, received }));
+        }}
+      >
+        <div className="piece-card">
+          <Thumb tone="amber" />
+          <span>
+            <strong>{record.name}</strong>
+            <small>
+              Vendida {shortDate(record.saleDate)}
+              {record.saleChannel ? " · " + record.saleChannel : ""}
+            </small>
+          </span>
+        </div>
+        <fieldset className="group" disabled={busy}>
+          <DateChoice
+            legend="Quando recebeu"
+            value={received}
+            onChange={setReceived}
+          />
+          <Preview>
+            <div>
+              <span>Você recebe</span>
+              <strong>{money(net(record))}</strong>
+            </div>
+            <div>
+              <span>Lucro</span>
+              <strong
+                className={
+                  result !== null && result < 0 ? "negative" : "positive"
+                }
+              >
+                {result === null ? "não calculado" : signed(result)}
+              </strong>
+            </div>
+          </Preview>
+          {(saveError || error) && (
+            <p className="alert" role="alert">
+              {saveError || error}
+            </p>
+          )}
+          <div className="sheet-actions">
+            <button className="button primary">
+              {busy ? "Salvando…" : "Confirmar recebimento"}
+            </button>
+            <button type="button" className="button ghost" onClick={onClose}>
               Cancelar
             </button>
           </div>

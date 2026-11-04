@@ -1,13 +1,5 @@
 import { useEffect, useState, useRef } from "react";
 import {
-  Heart,
-  Package,
-  Wallet,
-  LayoutDashboard,
-  Plus,
-  LogOut,
-} from "lucide-react";
-import {
   cloudReady,
   watchUser,
   signIn,
@@ -18,20 +10,16 @@ import {
 import { emulated } from "./firebase";
 import { accessDenied, authMessage, cloudMessage } from "./firebaseErrors";
 import {
+  type Movement,
   type Record,
-  money,
-  cents,
-  profit,
-  movements,
-  summarize,
-  inPeriod,
-  status,
   exportPieces,
-  exportMovements,
   downloadCsv,
+  presetPeriod,
+  today,
 } from "./domain";
 import Dialog from "./Dialog";
-import SaleDialog from "./SaleDialog";
+import SaleDialog, { ReceiveDialog } from "./SaleDialog";
+import AvulsoDialog from "./AvulsoDialog";
 import {
   DEMO_KEY,
   validateRecord,
@@ -40,15 +28,19 @@ import {
   backup,
   readBackup,
 } from "./records";
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
+import { type Route, type Tab, tabs, useRoute } from "./navigation";
+import { type PeriodChoice, Fab, TabBar } from "./ui";
+import Resumo from "./screens/Resumo";
+import Estoque from "./screens/Estoque";
+import Movimentacoes from "./screens/Movimentacoes";
+import Peca from "./screens/Peca";
+import EditarPeca from "./screens/EditarPeca";
+import Configuracoes from "./screens/Configuracoes";
 const empty = (): Record => ({
   id: crypto.randomUUID(),
   name: "",
   kind: "piece",
-  cost: 0,
+  cost: null,
   date: today(),
   origin: "",
   notes: "",
@@ -59,41 +51,45 @@ const empty = (): Record => ({
   saleDate: "",
   received: "",
 });
+const tabLabel: { [t in Tab]: string } = {
+  resumo: "Resumo",
+  estoque: "Estoque",
+  movimentacoes: "Movimentações",
+};
+type Sheet =
+  | { type: "sale" | "receive"; record: Record }
+  | { type: "avulso"; record: Record; isNew: boolean };
 export default function App() {
   const [uid, setUid] = useState(""),
+    [email, setEmail] = useState(""),
     [authReady, setAuthReady] = useState(false),
     [denied, setDenied] = useState(false),
     [demo, setDemo] = useState(false),
-    [tab, setTab] = useState("Resumo"),
     [records, setRecords] = useState<Record[]>([]),
-    [edit, setEdit] = useState<Record | null>(null),
+    [draft, setDraft] = useState<Record | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [search, setSearch] = useState(""),
-    [filter, setFilter] = useState("Todas"),
-    [period, setPeriod] = useState({ start: "", end: "" }),
+    [period, setPeriod] = useState<PeriodChoice>(() => ({
+      preset: "month",
+      ...presetPeriod("month", today()),
+    })),
     [notice, setNotice] = useState(""),
-    [quick, setQuick] = useState<{
-      record: Record;
-      mode: "sale" | "receive";
-    } | null>(null),
+    [sheet, setSheet] = useState<Sheet | null>(null),
     [restore, setRestore] = useState<Record[] | null>(null),
-    [loadFailed, setLoadFailed] = useState(false);
+    [loadFailed, setLoadFailed] = useState(false),
+    [lastTab, setLastTab] = useState<Tab>("estoque");
+  const { route, go, back } = useRoute();
   const original = useRef<Record | undefined>(undefined);
-  const openEdit = (r: Record) => {
-    original.current = records.find((x) => x.id === r.id);
+  const openSheet = (next: Sheet) => {
+    original.current = records.find((x) => x.id === next.record.id);
     setError("");
-    setEdit(r);
-  };
-  const openQuick = (r: Record, mode: "sale" | "receive") => {
-    original.current = r;
-    setError("");
-    setQuick({ record: r, mode });
+    setSheet(next);
   };
   useEffect(
     () =>
       watchUser((u) => {
         setUid(u?.uid || "");
+        setEmail(u?.email || "");
         setAuthReady(true);
       }),
     [],
@@ -143,6 +139,31 @@ export default function App() {
         },
       );
   }, [uid, demo]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 3000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  // Abas lembram de onde a pessoa veio, para o "voltar" das subtelas.
+  useEffect(() => {
+    if ((tabs as string[]).includes(route.name)) setLastTab(route.name as Tab);
+    if (route.name === "editar") {
+      const found = route.id && records.find((r) => r.id === route.id);
+      original.current = found || undefined;
+      setError("");
+      setDraft(found || (route.id ? null : empty()));
+    }
+    // A edição só recomeça ao entrar na rota, não a cada atualização.
+  }, [route]);
+  // Ao recarregar direto na edição, os registros chegam depois da rota.
+  useEffect(() => {
+    if (route.name !== "editar" || !route.id || draft) return;
+    const found = records.find((r) => r.id === route.id);
+    if (found) {
+      original.current = found;
+      setDraft(found);
+    }
+  }, [records]);
   async function save(r: Record, remove = false): Promise<boolean> {
     if (loadFailed) {
       setError(
@@ -163,7 +184,7 @@ export default function App() {
         if (!uid) throw Error("Entre na sua conta.");
         await saveRecord(uid, r, original.current, remove);
       }
-      setEdit(null);
+      original.current = remove ? undefined : r;
       setNotice(remove ? "Registro excluído." : "Registro salvo.");
       return true;
     } catch (err) {
@@ -183,44 +204,39 @@ export default function App() {
       setError(err instanceof Error ? err.message : "Cópia inválida.");
     }
   }
-  const summary = summarize(records, period);
-  const ledger = movements(records).filter((r) => inPeriod(r.date, period)),
-    pieces = records.filter((r) => r.kind === "piece"),
-    available = pieces.filter((r) => r.sale === null),
-    sold = pieces.filter((r) => r.sale !== null);
+  const openMovement = (m: Movement) => {
+    const r = records.find((x) => x.id === m.recordId);
+    if (!r) return;
+    if (r.kind === "piece") go({ name: "peca", id: r.id });
+    else openSheet({ type: "avulso", record: r, isNew: false });
+  };
   const leave = () => {
     setDemo(false);
     setRecords([]);
-    setEdit(null);
-    setQuick(null);
+    setSheet(null);
     setError("");
     setNotice("");
+    go({ name: "resumo" }, true);
     void signOutUser();
   };
   if (!authReady && !demo)
     return (
-      <main className="login">
-        <div className="brand">
-          <Heart /> Conta de Mãe
-        </div>
+      <main className="gate">
+        <p className="gate-brand">Conta de Mãe</p>
         <p role="status">Carregando…</p>
       </main>
     );
   if (uid && !demo && denied)
     return (
-      <main className="login">
-        <div className="brand">
-          <Heart /> Conta de Mãe
-        </div>
+      <main className="gate">
+        <p className="gate-brand">Conta de Mãe</p>
         <h1>Conta ainda não autorizada.</h1>
-        <p className="intro">
+        <p>
           Peça ao responsável para liberar o acesso informando o código abaixo.
         </p>
-        <p>
-          <code>{uid}</code>
-        </p>
+        <code>{uid}</code>
         <button
-          className="secondary"
+          className="button secondary"
           onClick={() =>
             void navigator.clipboard
               ?.writeText(uid)
@@ -229,32 +245,23 @@ export default function App() {
         >
           Copiar código
         </button>
-        <button className="secondary" onClick={leave}>
-          <LogOut size={16} /> Sair
+        <button className="button ghost" onClick={leave}>
+          Sair
         </button>
         <p role="status">{notice}</p>
       </main>
     );
   if (!uid && !demo)
     return (
-      <main className="login">
-        <div className="brand">
-          <Heart /> Conta de Mãe
-        </div>
-        <h1>
-          Seu negócio.
-          <br />
-          Seu cuidado.
-          <br />
-          Tudo em dia.
-        </h1>
-        <p className="intro">
-          Das peças que chegam às vendas que dão certo.
-          <br />
-          Um lugar só para acompanhar cada conquista.
+      <main className="gate">
+        <p className="gate-brand">Conta de Mãe</p>
+        <h1>Seu negócio, tudo em dia.</h1>
+        <p>
+          Das peças que chegam às vendas que dão certo. Um lugar só para
+          acompanhar cada conquista.
         </p>
         <button
-          className="primary"
+          className="button primary"
           disabled={!cloudReady || busy}
           onClick={() => {
             setError("");
@@ -264,658 +271,265 @@ export default function App() {
               .finally(() => setBusy(false));
           }}
         >
-          Entrar com Google
+          Continuar com Google
         </button>
         {!cloudReady && (
           <p>O acesso real aguarda a configuração do Firebase.</p>
         )}
         {emulated && <p>Emuladores locais do Firebase ativos.</p>}
-        <button className="secondary" onClick={() => setDemo(true)}>
-          Explorar demonstração
+        <button
+          className="button ghost"
+          onClick={() => {
+            setDemo(true);
+            go({ name: "resumo" }, true);
+          }}
+        >
+          Ver demonstração
         </button>
-        <p role="alert">{error}</p>
-      </main>
-    );
-  return (
-    <div className="shell">
-      <aside>
-        <div className="brand">
-          <Heart /> Conta de Mãe
-        </div>
-        <p>Um cuidado com cada conta.</p>
-        <nav>
-          {[
-            [LayoutDashboard, "Resumo"],
-            [Package, "Estoque"],
-            [Wallet, "Movimentações"],
-          ].map(([Icon, label]) => {
-            const Symbol = Icon as typeof Heart;
-            return (
-              <button
-                key={String(label)}
-                className={tab === label ? "active" : ""}
-                onClick={() => setTab(String(label))}
-              >
-                <Symbol size={20} />
-                {String(label)}
-              </button>
-            );
-          })}
-        </nav>
-        <small>Suas peças. Suas conquistas.</small>
-        <button className="secondary" onClick={leave}>
-          <LogOut size={16} /> Sair
-        </button>
-      </aside>
-      <main>
-        <header>
-          <span>SEU NEGÓCIO, COM CARINHO</span>
-          <span>{demo ? "DEMONSTRAÇÃO LOCAL" : "MINHA CONTA"}</span>
-        </header>
-        <div className="title-row">
-          <div>
-            <h1>{tab === "Resumo" ? "Tudo em seu lugar." : tab}</h1>
-            <p className="intro">
-              Um pequeno cuidado hoje. Mais tranquilidade amanhã.
-            </p>
-          </div>
-          <button className="primary" onClick={() => openEdit(empty())}>
-            <Plus size={18} /> Nova peça
-          </button>
-        </div>
-        {demo && (
-          <div className="notice">
-            Demonstração: dados guardados apenas neste navegador. Use
-            informações fictícias.
-          </div>
-        )}
         {error && (
-          <p className="notice" role="alert">
+          <p className="alert" role="alert">
             {error}
           </p>
         )}
-        {notice && (
-          <p className="notice" role="status">
-            {notice}
-          </p>
-        )}
-        <section className="toolbar">
-          {tab !== "Estoque" && (
-            <>
-              <label>
-                De
-                <input
-                  aria-label="Data inicial"
-                  type="date"
-                  max={period.end || undefined}
-                  value={period.start}
-                  onChange={(e) =>
-                    setPeriod({ ...period, start: e.target.value })
-                  }
-                />
-              </label>
-              <label>
-                Até
-                <input
-                  aria-label="Data final"
-                  type="date"
-                  min={period.start || undefined}
-                  value={period.end}
-                  onChange={(e) =>
-                    setPeriod({ ...period, end: e.target.value })
-                  }
-                />
-              </label>
-              <button
-                className="secondary"
-                onClick={() => setPeriod({ start: "", end: "" })}
-              >
-                Todo o período
-              </button>
-            </>
-          )}
-          <button
-            className="secondary"
-            onClick={() =>
-              downloadCsv(
-                tab === "Estoque"
-                  ? exportPieces(records)
-                  : exportMovements(records, period),
-                `conta-de-mae-${tab === "Estoque" ? "pecas" : "movimentacoes"}-${today()}.csv`,
-              )
-            }
-          >
-            Exportar CSV
-          </button>
-        </section>
-        {tab === "Resumo" && (
-          <>
-            <section className="cards">
-              {[
-                ["Recebido", summary.income],
-                ["Pagamentos", summary.expense],
-                ["Resultado das vendas", summary.profit],
-                ["A receber", summary.pending],
-              ].map(([label, value]) => (
-                <article key={label}>
-                  <span>{label}</span>
-                  <strong>{money(Number(value))}</strong>
-                  <small>
-                    {period.start || period.end
-                      ? "Período selecionado"
-                      : "Todo o período"}
-                  </small>
-                </article>
-              ))}
-            </section>
-            <div className="cash-summary">
-              <strong>
-                Saldo das movimentações:{" "}
-                {money(summary.income - summary.expense)}
-              </strong>
-              <span>
-                Entradas menos saídas do período. Não representa o saldo da sua
-                conta bancária.
-              </span>
-              {summary.unknown > 0 && (
-                <span>
-                  {summary.unknown} venda(s) sem custo conhecido ficaram fora do
-                  resultado.
-                </span>
-              )}
-            </div>
-            <section className="hero">
-              <div>
-                <span>UM OLHAR PARA O SEU ESTOQUE</span>
-                <h2>
-                  {available.length}{" "}
-                  {available.length === 1
-                    ? "peça esperando"
-                    : "peças esperando"}
-                  <br />
-                  uma nova história.
-                </h2>
-                <p>
-                  {money(available.reduce((s, r) => s + (r.cost || 0), 0))} em
-                  custos conhecidos no estoque.
-                </p>
-                <button className="primary" onClick={() => setTab("Estoque")}>
-                  Ver minhas peças →
-                </button>
-              </div>
-              <Heart size={110} strokeWidth={1} />
-            </section>
-            <p className="intro">
-              O resultado das vendas considera os custos conhecidos e as taxas.
-              Peças sem custo informado não entram nesse resultado. Despesas
-              avulsas aparecem nos pagamentos.
-            </p>
-          </>
-        )}
-        {tab === "Estoque" && (
-          <>
-            <input
-              className="search"
-              placeholder="Buscar uma peça"
-              aria-label="Buscar uma peça"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <div className="filters" aria-label="Filtrar estoque">
-              {["Todas", "Disponível", "Reservada", "Vendida"].map((value) => (
-                <button
-                  key={value}
-                  aria-pressed={filter === value}
-                  className={filter === value ? "primary" : "secondary"}
-                  onClick={() => setFilter(value)}
-                >
-                  {value}
-                </button>
-              ))}
-            </div>
-            <section className="items">
-              {pieces
-                .filter(
-                  (r) =>
-                    (filter === "Todas" || status(r) === filter) &&
-                    (r.name + " " + r.origin + " " + r.notes)
-                      .normalize("NFD")
-                      .replace(/[\u0300-\u036f]/g, "")
-                      .toLowerCase()
-                      .includes(
-                        search
-                          .normalize("NFD")
-                          .replace(/[\u0300-\u036f]/g, "")
-                          .toLowerCase(),
-                      ),
-                )
-                .map((r) => (
-                  <article key={r.id}>
-                    <span>
-                      {r.sale !== null
-                        ? "Vendida"
-                        : r.reserved
-                          ? "Reservada"
-                          : "Disponível"}
-                    </span>
-                    <h2>{r.name}</h2>
-                    <p>
-                      Custo: {r.cost === null ? "Não informado" : money(r.cost)}
-                    </p>
-                    {r.sale !== null && (
-                      <p>
-                        Resultado:{" "}
-                        {profit(r) === null
-                          ? "Não calculado"
-                          : money(profit(r)!)}
-                      </p>
-                    )}
-                    <div className="piece-actions">
-                      {r.sale === null ? (
-                        <button
-                          className="primary"
-                          onClick={() => openQuick(r, "sale")}
-                        >
-                          Registrar venda
-                        </button>
-                      ) : !r.received ? (
-                        <button
-                          className="primary"
-                          onClick={() => openQuick(r, "receive")}
-                        >
-                          Receber pagamento
-                        </button>
-                      ) : (
-                        <span className="paid-label">Pagamento recebido</span>
-                      )}
-                      <button className="secondary" onClick={() => openEdit(r)}>
-                        Detalhes e edição →
-                      </button>
-                    </div>
-                  </article>
-                ))}
-            </section>
-            {!pieces.length && (
-              <section className="panel">
-                <h2>Sua primeira peça começa aqui</h2>
-                <p>
-                  Cadastre uma compra ou uma peça que já faz parte do estoque.
-                </p>
-              </section>
-            )}
-          </>
-        )}
-        {tab === "Movimentações" && (
-          <>
-            <button
-              className="secondary"
-              onClick={() => openEdit({ ...empty(), kind: "expense" })}
-            >
-              + Entrada ou despesa avulsa
-            </button>
-            <section className="panel">
-              <h2>Histórico financeiro</h2>
-              {ledger.length ? (
-                ledger.map((r) => (
-                  <div className="ledger" key={r.id}>
-                    <div>
-                      <strong>{r.name}</strong>
-                      <p>{r.date.split("-").reverse().join("/")}</p>
-                    </div>
-                    <strong>{money(r.value)}</strong>
-                  </div>
-                ))
-              ) : (
-                <p>Nenhuma movimentação registrada.</p>
-              )}
-              <h2>Vendas ainda não recebidas</h2>
-              {sold
-                .filter((r) => !r.received && inPeriod(r.saleDate, period))
-                .map((r) => (
-                  <div className="ledger" key={r.id}>
-                    <span>
-                      {r.name} · {money(r.sale! - r.fees)}
-                    </span>
-                    <button
-                      className="secondary"
-                      onClick={() => openQuick(r, "receive")}
-                    >
-                      Registrar recebimento
-                    </button>
-                  </div>
-                ))}
-              <h2>Lançamentos avulsos</h2>
-              {records
-                .filter((r) => r.kind !== "piece")
-                .map((r) => (
-                  <button
-                    className="secondary"
-                    key={r.id}
-                    onClick={() => openEdit(r)}
-                  >
-                    {r.name} · Editar
-                  </button>
-                ))}
-            </section>
-          </>
-        )}
-        <details className="data-tools">
-          <summary>Cópias de segurança</summary>
-          <p>
-            Guarde uma cópia completa dos registros em um arquivo. A restauração
-            está disponível na demonstração.
-          </p>
-          <div className="toolbar">
-            <button
-              className="secondary"
-              disabled={loadFailed}
-              onClick={() => {
-                const url = URL.createObjectURL(
-                  new Blob([backup(records)], { type: "application/json" }),
-                );
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = `conta-de-mae-copia-${today()}.json`;
-                a.click();
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
-              }}
-            >
-              Baixar cópia de segurança
-            </button>
-            {demo && (
-              <label className="file-button">
-                Restaurar cópia
-                <input
-                  type="file"
-                  accept=".json,application/json"
-                  onChange={(e) => {
-                    void chooseBackup(e.target.files?.[0]);
-                    e.target.value = "";
-                  }}
-                />
-              </label>
-            )}
-          </div>
-        </details>
-        <footer>Conta de Mãe · Um passo de cada vez.</footer>
       </main>
-      {quick && (
+    );
+  const backTo = (fallback: Route) => () => back(fallback);
+  const piece =
+    route.name === "peca"
+      ? records.find((r) => r.id === route.id && r.kind === "piece")
+      : undefined;
+  const alerts = error && !sheet && route.name !== "editar" && (
+    <p className="alert" role="alert">
+      {error}
+    </p>
+  );
+  const demoBanner = demo && (
+    <p className="banner">
+      Demonstração: dados guardados apenas neste navegador. Use informações
+      fictícias.
+    </p>
+  );
+  let screen;
+  switch (route.name) {
+    case "resumo":
+      screen = (
+        <Resumo
+          records={records}
+          period={period}
+          onPeriod={setPeriod}
+          go={go}
+          onOpenMovement={openMovement}
+          banner={
+            <>
+              {demoBanner}
+              {alerts}
+            </>
+          }
+        />
+      );
+      break;
+    case "estoque":
+      screen = (
+        <Estoque
+          records={records}
+          section={route.section}
+          go={go}
+          onReceive={(r) => openSheet({ type: "receive", record: r })}
+        />
+      );
+      break;
+    case "movimentacoes":
+      screen = (
+        <Movimentacoes
+          records={records}
+          period={period}
+          onPeriod={setPeriod}
+          go={go}
+          onReceive={(r) => openSheet({ type: "receive", record: r })}
+          onOpenMovement={openMovement}
+        />
+      );
+      break;
+    case "peca":
+      screen = piece ? (
+        <Peca
+          key={"peca-" + piece.id}
+          record={piece}
+          backLabel={tabLabel[lastTab]}
+          onBack={backTo({ name: lastTab })}
+          onEdit={() => go({ name: "editar", id: piece.id })}
+          onSell={() => openSheet({ type: "sale", record: piece })}
+          onReceive={() => openSheet({ type: "receive", record: piece })}
+          onSave={(r, remove) => {
+            original.current = piece;
+            return save(r, remove);
+          }}
+          onDeleted={() => go({ name: lastTab }, true)}
+          busy={busy}
+          error={error}
+        />
+      ) : (
+        <Missing onBack={() => go({ name: "estoque" }, true)} />
+      );
+      break;
+    case "editar":
+      screen = draft ? (
+        <EditarPeca
+          key={"editar-" + draft.id}
+          record={draft}
+          isNew={!route.id}
+          busy={busy}
+          error={error}
+          onCancel={backTo(
+            route.id ? { name: "peca", id: route.id } : { name: lastTab },
+          )}
+          onSave={async (r) => {
+            if (!(await save(r))) return;
+            if (route.id) back({ name: "peca", id: r.id });
+            else go({ name: "peca", id: r.id }, true);
+          }}
+        />
+      ) : (
+        <Missing onBack={() => go({ name: "estoque" }, true)} />
+      );
+      break;
+    case "configuracoes":
+      screen = (
+        <Configuracoes
+          demo={demo}
+          email={email}
+          loadFailed={loadFailed}
+          onBack={backTo({ name: "resumo" })}
+          onBackup={() => {
+            const url = URL.createObjectURL(
+              new Blob([backup(records)], { type: "application/json" }),
+            );
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `conta-de-mae-copia-${today()}.json`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }}
+          onExportPieces={() =>
+            downloadCsv(
+              exportPieces(records),
+              `conta-de-mae-pecas-${today()}.csv`,
+            )
+          }
+          onRestore={(file) => void chooseBackup(file)}
+          onSignOut={leave}
+        />
+      );
+      break;
+  }
+  const isTab = (tabs as string[]).includes(route.name);
+  return (
+    <div className="app">
+      {!isTab && alerts && route.name !== "peca" && (
+        <div className="screen-alerts">{alerts}</div>
+      )}
+      {screen}
+      {isTab && (
+        <>
+          {route.name === "movimentacoes" ? (
+            <Fab
+              label="Despesa ou entrada"
+              onClick={() =>
+                openSheet({
+                  type: "avulso",
+                  record: { ...empty(), kind: "expense" },
+                  isNew: true,
+                })
+              }
+            />
+          ) : (
+            <Fab label="Nova peça" onClick={() => go({ name: "editar" })} />
+          )}
+          <TabBar
+            current={route.name as Tab}
+            onSelect={(tab) => go({ name: tab }, tab === route.name)}
+          />
+        </>
+      )}
+      <p className="toast" role="status">
+        {notice}
+      </p>
+      {sheet?.type === "sale" && (
         <SaleDialog
-          key={quick.record.id + quick.mode}
-          record={quick.record}
-          mode={quick.mode}
+          key={sheet.type + "-" + sheet.record.id}
+          record={sheet.record}
           saveError={error}
           onSave={save}
-          onClose={() => setQuick(null)}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet?.type === "receive" && (
+        <ReceiveDialog
+          key={sheet.type + "-" + sheet.record.id}
+          record={sheet.record}
+          saveError={error}
+          onSave={save}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet?.type === "avulso" && (
+        <AvulsoDialog
+          key={sheet.type + "-" + sheet.record.id}
+          record={sheet.record}
+          isNew={sheet.isNew}
+          busy={busy}
+          saveError={error}
+          onSave={save}
+          onClose={() => setSheet(null)}
         />
       )}
       {restore && (
-        <Dialog title="Restaurar cópia" onClose={() => setRestore(null)}>
-          <h2>Restaurar demonstração?</h2>
-          <p>
-            A cópia contém {restore.length} registros. Os {records.length}{" "}
-            registros locais atuais serão substituídos. Baixe uma cópia antes de
-            continuar.
-          </p>
-          <p>Esta operação afeta somente a demonstração deste navegador.</p>
-          <button
-            className="primary"
-            onClick={() => {
-              try {
-                localStorage.setItem(DEMO_KEY, JSON.stringify(restore));
-                setRecords(restore);
-                setLoadFailed(false);
-                setRestore(null);
-                setError("");
-                setNotice("Cópia restaurada.");
-              } catch {
-                setError("Não há espaço disponível para restaurar a cópia.");
-              }
-            }}
-          >
-            Restaurar dados locais
-          </button>
-          <button className="secondary" onClick={() => setRestore(null)}>
-            Cancelar
-          </button>
-        </Dialog>
-      )}
-      {edit && (
         <Dialog
-          title="Editar registro"
-          busy={busy}
-          onClose={() => {
-            setEdit(null);
-            setError("");
-          }}
+          title="Restaurar demonstração?"
+          description={`A cópia contém ${restore.length} registros. Os ${records.length} registros locais atuais serão substituídos. Baixe uma cópia antes de continuar.`}
+          onClose={() => setRestore(null)}
         >
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              try {
-                const cost = String(f.get("cost"));
-                const sale = String(f.get("sale") || "");
-                const fees = cents(String(f.get("fees") || "0"));
-                const next = {
-                  ...edit,
-                  name: String(f.get("name")).trim(),
-                  cost: cost ? cents(cost) : null,
-                  date: String(f.get("date")),
-                  origin: String(f.get("origin")),
-                  notes: String(f.get("notes")),
-                  sale: sale ? cents(sale) : null,
-                  fees,
-                  saleDate: String(f.get("saleDate") || ""),
-                  received: String(f.get("received") || ""),
-                  saleChannel: String(f.get("saleChannel") || ""),
-                };
-                if (
-                  next.sale !== null &&
-                  next.saleDate < next.date &&
-                  !next.historical
-                )
-                  throw Error("A venda não pode ser anterior à compra.");
-                if (!next.name) throw Error("Informe o nome.");
-                if (!next.historical && next.cost === null)
-                  throw Error("Informe o custo da compra.");
-                if (next.sale !== null && !next.saleDate)
-                  throw Error("Informe a data da venda.");
-                if (next.sale === null) {
-                  next.received = "";
-                  next.saleDate = "";
-                  next.fees = 0;
-                  next.saleChannel = "";
+          <p className="footnote">
+            Esta operação afeta somente a demonstração deste navegador.
+          </p>
+          <div className="sheet-actions">
+            <button
+              className="button primary"
+              onClick={() => {
+                try {
+                  localStorage.setItem(DEMO_KEY, JSON.stringify(restore));
+                  setRecords(restore);
+                  setLoadFailed(false);
+                  setRestore(null);
+                  setError("");
+                  setNotice("Cópia restaurada.");
+                } catch {
+                  setError("Não há espaço disponível para restaurar a cópia.");
                 }
-                if (next.sale !== null && next.fees > next.sale)
-                  throw Error("As taxas não podem exceder a venda.");
-                if (next.received && next.received < next.saleDate)
-                  throw Error("O recebimento não pode ser anterior à venda.");
-                void save(next);
-              } catch (err) {
-                setError((err as Error).message);
-              }
-            }}
-          >
-            <h2>{edit.kind === "piece" ? "Sua peça" : "Lançamento avulso"}</h2>
-            <fieldset disabled={busy}>
-              {edit.kind !== "piece" && (
-                <label>
-                  Tipo
-                  <select
-                    value={edit.kind}
-                    onChange={(e) =>
-                      setEdit({
-                        ...edit,
-                        kind: e.target.value as Record["kind"],
-                      })
-                    }
-                  >
-                    <option value="expense">Saída</option>
-                    <option value="income">Entrada</option>
-                  </select>
-                </label>
-              )}
-              <label>
-                Nome
-                <input
-                  autoFocus
-                  name="name"
-                  required
-                  maxLength={120}
-                  defaultValue={edit.name}
-                />
-              </label>
-              <label>
-                {edit.kind === "piece"
-                  ? "Custo total de aquisição (R$)"
-                  : "Valor do lançamento (R$)"}
-                <input
-                  name="cost"
-                  inputMode="decimal"
-                  defaultValue={
-                    edit.cost === null ? "" : (edit.cost / 100).toFixed(2)
-                  }
-                />
-              </label>
-              <label>
-                Data
-                <input
-                  name="date"
-                  type="date"
-                  required
-                  defaultValue={edit.date}
-                />
-              </label>
-              {edit.kind === "piece" && (
-                <p>
-                  Inclua no custo de aquisição o frete da compra e eventuais
-                  reparos.
-                </p>
-              )}
-              <label>
-                Origem / canal
-                <input
-                  maxLength={200}
-                  name="origin"
-                  defaultValue={edit.origin}
-                />
-              </label>
-              {edit.kind === "piece" && (
-                <>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={edit.historical}
-                      onChange={(e) =>
-                        setEdit({ ...edit, historical: e.target.checked })
-                      }
-                    />
-                    Estoque antigo (não gerar saída de caixa)
-                  </label>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={edit.reserved}
-                      onChange={(e) =>
-                        setEdit({ ...edit, reserved: e.target.checked })
-                      }
-                    />
-                    Reservada
-                  </label>
-                  <h3>Venda · deixe o valor vazio se ainda não vendeu</h3>
-                  <label>
-                    Canal da venda
-                    <input
-                      name="saleChannel"
-                      maxLength={200}
-                      defaultValue={edit.saleChannel || ""}
-                    />
-                  </label>
-                  <label>
-                    Valor vendido (R$)
-                    <input
-                      name="sale"
-                      inputMode="decimal"
-                      defaultValue={
-                        edit.sale === null ? "" : (edit.sale / 100).toFixed(2)
-                      }
-                    />
-                  </label>
-                  <label>
-                    Taxas e custos descontados (R$)
-                    <input
-                      name="fees"
-                      inputMode="decimal"
-                      defaultValue={(edit.fees / 100).toFixed(2)}
-                    />
-                  </label>
-                  <label>
-                    Data da venda
-                    <input
-                      type="date"
-                      name="saleDate"
-                      defaultValue={edit.saleDate}
-                    />
-                  </label>
-                  <label>
-                    Data do recebimento (vazia = pendente)
-                    <input
-                      type="date"
-                      name="received"
-                      defaultValue={edit.received}
-                    />
-                  </label>
-                  <p>
-                    Para desfazer uma venda incorreta, apague o valor vendido.
-                    Estoque e histórico serão recalculados.
-                  </p>
-                </>
-              )}
-              <label>
-                Observações
-                <textarea
-                  maxLength={5000}
-                  name="notes"
-                  defaultValue={edit.notes}
-                />
-              </label>
-              {error && <p role="alert">{error}</p>}
-              <div className="actions">
-                <button className="primary" disabled={busy}>
-                  {busy ? "Salvando…" : "Salvar registro"}
-                </button>
-                <button
-                  disabled={busy}
-                  type="button"
-                  className="secondary"
-                  onClick={() => {
-                    setEdit(null);
-                    setError("");
-                  }}
-                >
-                  Cancelar
-                </button>
-                {records.some((r) => r.id === edit.id) && (
-                  <button
-                    type="button"
-                    className="secondary"
-                    disabled={busy}
-                    onClick={() => {
-                      if (
-                        confirm("Excluir este registro e suas movimentações?")
-                      )
-                        void save(edit, true);
-                    }}
-                  >
-                    Excluir
-                  </button>
-                )}
-              </div>
-            </fieldset>
-          </form>
+              }}
+            >
+              Restaurar dados locais
+            </button>
+            <button className="button ghost" onClick={() => setRestore(null)}>
+              Cancelar
+            </button>
+          </div>
         </Dialog>
       )}
     </div>
+  );
+}
+function Missing({ onBack }: { onBack: () => void }) {
+  return (
+    <main className="screen">
+      <div className="card">
+        <p className="empty">
+          Esta peça não foi encontrada. Ela pode ter sido excluída.
+        </p>
+      </div>
+      <button type="button" className="button secondary" onClick={onBack}>
+        Ir para o Estoque
+      </button>
+    </main>
   );
 }

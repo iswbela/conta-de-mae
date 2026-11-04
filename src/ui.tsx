@@ -387,17 +387,33 @@ export function DateChoice({
     </div>
   );
 }
+// Quadro "Como fica". Com `aside`, o valor fica à direita do texto.
 export function Preview({
   tone = "sage",
   children,
+  aside,
 }: {
   tone?: "sage" | "amber";
   children: ReactNode;
+  aside?: ReactNode;
 }) {
+  const title = <span className="preview-title">COMO FICA</span>;
   return (
     <div className={"preview " + tone} aria-live="polite">
-      <span className="preview-title">COMO FICA</span>
-      {children}
+      {aside ? (
+        <>
+          <span className="preview-main">
+            {title}
+            {children}
+          </span>
+          {aside}
+        </>
+      ) : (
+        <>
+          {title}
+          {children}
+        </>
+      )}
     </div>
   );
 }

@@ -14,10 +14,13 @@ export type Record = {
   received: string;
   saleChannel?: string;
 };
+const brl = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+});
+// Negativos com o sinal de menos tipográfico, como no restante da interface.
 export const money = (n: number) =>
-  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
-    n / 100,
-  );
+  (n < 0 ? "− " : "") + brl.format(Math.abs(n) / 100);
 export function cents(s: string) {
   if (!/^\d+([.,]\d{1,2})?$/.test(s))
     throw Error("Informe um valor positivo com até duas casas decimais.");
@@ -27,6 +30,17 @@ export function cents(s: string) {
     throw Error("Valor acima do limite permitido.");
   return result;
 }
+// Para prévias ao vivo: valor inválido ou vazio vira null em vez de erro.
+export function centsOrNull(s: string) {
+  try {
+    return cents(s.trim());
+  } catch {
+    return null;
+  }
+}
+// Centavos no formato dos campos de valor: "45,00".
+export const fieldValue = (n: number | null | undefined) =>
+  n === null || n === undefined ? "" : (n / 100).toFixed(2).replace(".", ",");
 // Valor com sinal, como aparece nas listas: "+ R$ 10,00" ou "− R$ 10,00".
 export const signed = (n: number) => (n < 0 ? "− " : "+ ") + money(Math.abs(n));
 export function profit(r: Record) {
