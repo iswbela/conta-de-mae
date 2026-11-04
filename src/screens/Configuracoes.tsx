@@ -41,6 +41,7 @@ function ActionRow({
 export default function Configuracoes({
   demo,
   email,
+  google,
   storeCount,
   onStores,
   loadFailed,
@@ -52,6 +53,7 @@ export default function Configuracoes({
 }: {
   demo: boolean;
   email: string;
+  google: boolean;
   storeCount: number;
   onStores: () => void;
   loadFailed: boolean;
@@ -146,7 +148,11 @@ export default function Configuracoes({
               </span>
               <span className="row-main">
                 <span className="row-title">
-                  {demo ? "Demonstração local" : "Conectada com Google"}
+                  {demo
+                    ? "Demonstração local"
+                    : google
+                      ? "Conectada com Google"
+                      : "Conectada com e-mail"}
                 </span>
                 <span className="row-sub">
                   {demo

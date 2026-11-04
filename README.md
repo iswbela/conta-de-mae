@@ -12,6 +12,7 @@ Node.js 22.12+ ou 24+. Instale com `npm install` e inicie com `npm run dev`.
 
 ## Recursos disponíveis
 
+- Login com Google ou com e-mail e senha, opção "Permanecer conectado" (sessão guardada no aparelho ou só na aba), "Esqueci a senha" por e-mail e tela para criar conta. Contas novas só acessam os dados depois de entrar em `allowedUsers`.
 - Interface para celular, com barra de abas (Resumo, Estoque, Movimentações) e a mesma coluna centralizada em telas largas.
 - Resumo do período: quanto entrou, saiu e sobrou, o que falta receber, últimas vendas, estoque e movimentações recentes.
 - Estoque separado em à venda, vendidas com recebimento pendente e vendidas e pagas, com busca sem acentos e aviso de peças paradas há mais de 60 dias.
@@ -35,11 +36,11 @@ Valores são centavos inteiros. Compra gera saída uma vez; venda só gera entra
 
 ## Configurar acesso real
 
-1. Criar projeto Firebase com Authentication (Google), Cloud Firestore e Storage.
+1. Criar projeto Firebase com Authentication (provedores Google e E-mail/senha), Cloud Firestore e Storage.
 2. Copiar `.env.example` para `.env.local` e preencher a configuração pública do app web.
 3. Publicar `firestore.rules` na aba Regras do Firestore e `storage.rules` na aba Regras do Storage. Não usar regras abertas. As regras do Storage consultam `allowedUsers` no Firestore e aceitam só imagens JPEG ou WebP de até 300 KB em `users/UID/photos`.
 4. Adicionar localhost e o futuro domínio aos domínios autorizados do Authentication.
-5. Entrar uma vez com Google. A tela de conta não autorizada mostra o código (UID) com botão para copiar; ele também aparece em Authentication > Users.
+5. Entrar uma vez com Google, ou criar a conta com e-mail e senha pela tela de login. A tela de conta não autorizada mostra o código (UID) com botão para copiar; ele também aparece em Authentication > Users.
 6. Pelo console, criar `allowedUsers/UID`, com um campo qualquer para materializar o documento. A existência do documento autoriza; excluí-lo revoga acesso.
 7. Reiniciar o servidor após alterar o ambiente.
 
@@ -57,4 +58,4 @@ A auditoria de dependências encontrou uma vulnerabilidade transitiva no gRPC ut
 
 ## Limites atuais
 
-Login real e regras do Firebase não foram validados contra um projeto configurado. Gravações no Firestore usam transação e recusam salvar quando o registro mudou em outro aparelho; por isso exigem conexão. Exclusões não têm lixeira; baixe cópias antes de remover dados. A restauração para a nuvem não está disponível. Sem parcelas ou operação offline real. A cópia JSON guarda os caminhos das fotos, não as imagens. O manifesto web inicial não garante instalação em todos os dispositivos. O pacote de produção ainda inclui o SDK Firebase no carregamento inicial.
+Login real (Google e e-mail/senha), envio de fotos ao Storage e regras do Firebase não foram validados contra um projeto configurado nem contra os emuladores. Gravações no Firestore usam transação e recusam salvar quando o registro mudou em outro aparelho; por isso exigem conexão. Exclusões não têm lixeira; baixe cópias antes de remover dados. A restauração para a nuvem não está disponível. Sem parcelas ou operação offline real. A cópia JSON guarda os caminhos das fotos, não as imagens. O manifesto web inicial não garante instalação em todos os dispositivos. O pacote de produção ainda inclui o SDK Firebase no carregamento inicial.

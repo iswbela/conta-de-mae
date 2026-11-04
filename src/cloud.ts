@@ -1,6 +1,12 @@
 import {
   GoogleAuthProvider,
+  browserLocalPersistence,
+  browserSessionPersistence,
+  createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendPasswordResetEmail,
+  setPersistence,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
   signOut,
@@ -30,8 +36,34 @@ export function watchUser(next: (user: User | null) => void) {
   }
   return onAuthStateChanged(auth, next);
 }
-export async function signIn() {
+const ready = () => {
   if (!auth) throw Error("O acesso real aguarda a configuração do Firebase.");
+  return auth;
+};
+// "Permanecer conectado": sessão guardada no aparelho ou só nesta aba.
+const remember = (keep: boolean) =>
+  setPersistence(
+    ready(),
+    keep ? browserLocalPersistence : browserSessionPersistence,
+  );
+export async function signInWithEmail(
+  email: string,
+  password: string,
+  keep: boolean,
+) {
+  await remember(keep);
+  await signInWithEmailAndPassword(ready(), email.trim(), password);
+}
+// A conta criada só acessa os dados depois de entrar em allowedUsers.
+export async function signUp(email: string, password: string, keep: boolean) {
+  await remember(keep);
+  await createUserWithEmailAndPassword(ready(), email.trim(), password);
+}
+export const resetPassword = (email: string) =>
+  sendPasswordResetEmail(ready(), email.trim());
+export async function signIn(keep = true) {
+  if (!auth) throw Error("O acesso real aguarda a configuração do Firebase.");
+  await remember(keep);
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
   try {

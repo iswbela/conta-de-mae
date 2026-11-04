@@ -14,7 +14,20 @@ export function authMessage(err: unknown) {
     case "auth/unauthorized-domain":
       return "Este endereço não está autorizado no Firebase Authentication.";
     case "auth/operation-not-allowed":
-      return "O login com Google não está ativado no Firebase.";
+      return "Este jeito de entrar não está ativado no Firebase.";
+    case "auth/invalid-credential":
+    case "auth/wrong-password":
+    case "auth/user-not-found":
+      return "E-mail ou senha incorretos.";
+    case "auth/invalid-email":
+    case "auth/missing-email":
+      return "Confira o e-mail digitado.";
+    case "auth/missing-password":
+      return "Informe a senha.";
+    case "auth/weak-password":
+      return "A senha precisa ter pelo menos 6 caracteres.";
+    case "auth/email-already-in-use":
+      return "Já existe uma conta com este e-mail. Entre ou use “Esqueci a senha”.";
     case "auth/too-many-requests":
       return "Muitas tentativas. Aguarde alguns minutos e tente novamente.";
     case "auth/user-disabled":

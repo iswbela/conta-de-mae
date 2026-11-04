@@ -19,6 +19,11 @@ describe("mensagens do Firebase", () => {
     expect(authMessage(fail("auth/unauthorized-domain"))).toMatch(
       /não está autorizado/,
     );
+    expect(authMessage(fail("auth/invalid-credential"))).toBe(
+      "E-mail ou senha incorretos.",
+    );
+    expect(authMessage(fail("auth/weak-password"))).toMatch(/6 caracteres/);
+    expect(authMessage(fail("auth/email-already-in-use"))).toMatch(/Já existe/);
     expect(authMessage(fail("auth/desconhecido"))).toBe(
       "Não foi possível entrar. Tente novamente.",
     );

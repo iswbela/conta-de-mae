@@ -2,15 +2,13 @@ import { useEffect, useState, useRef } from "react";
 import {
   cloudReady,
   watchUser,
-  signIn,
   signOutUser,
   watchRecords,
   saveRecord,
   watchStores,
   saveStore as saveCloudStore,
 } from "./cloud";
-import { emulated } from "./firebase";
-import { accessDenied, authMessage, cloudMessage } from "./firebaseErrors";
+import { accessDenied, cloudMessage } from "./firebaseErrors";
 import {
   type Movement,
   type Record,
@@ -45,6 +43,7 @@ import Peca from "./screens/Peca";
 import EditarPeca from "./screens/EditarPeca";
 import Configuracoes from "./screens/Configuracoes";
 import Lojas from "./screens/Lojas";
+import Login, { BrandShell } from "./screens/Login";
 import { PhotoContext, cloudPhotos, demoPhotos, syncPhotos } from "./photos";
 const empty = (): Record => ({
   id: crypto.randomUUID(),
@@ -72,6 +71,7 @@ type Sheet =
 export default function App() {
   const [uid, setUid] = useState(""),
     [email, setEmail] = useState(""),
+    [google, setGoogle] = useState(false),
     [authReady, setAuthReady] = useState(false),
     [denied, setDenied] = useState(false),
     [demo, setDemo] = useState(false),
@@ -108,6 +108,7 @@ export default function App() {
       watchUser((u) => {
         setUid(u?.uid || "");
         setEmail(u?.email || "");
+        setGoogle(!!u?.providerData.some((p) => p.providerId === "google.com"));
         setAuthReady(true);
       }),
     [],
@@ -360,20 +361,20 @@ export default function App() {
   };
   if (!authReady && !demo)
     return (
-      <main className="gate">
-        <p className="gate-brand">Conta de Mãe</p>
-        <p role="status">Carregando…</p>
-      </main>
+      <BrandShell>
+        <p className="login-note" role="status">
+          Carregando…
+        </p>
+      </BrandShell>
     );
   if (uid && !demo && denied)
     return (
-      <main className="gate">
-        <p className="gate-brand">Conta de Mãe</p>
-        <h1>Conta ainda não autorizada.</h1>
-        <p>
+      <BrandShell>
+        <h2>Conta ainda não autorizada</h2>
+        <p className="login-note">
           Peça ao responsável para liberar o acesso informando o código abaixo.
         </p>
-        <code>{uid}</code>
+        <code className="uid">{uid}</code>
         <button
           className="button secondary"
           onClick={() =>
@@ -387,50 +388,19 @@ export default function App() {
         <button className="button ghost" onClick={leave}>
           Sair
         </button>
-        <p role="status">{notice}</p>
-      </main>
+        <p className="login-info" role="status">
+          {notice}
+        </p>
+      </BrandShell>
     );
   if (!uid && !demo)
     return (
-      <main className="gate">
-        <p className="gate-brand">Conta de Mãe</p>
-        <h1>Seu negócio, tudo em dia.</h1>
-        <p>
-          Das peças que chegam às vendas que dão certo. Um lugar só para
-          acompanhar cada conquista.
-        </p>
-        <button
-          className="button primary"
-          disabled={!cloudReady || busy}
-          onClick={() => {
-            setError("");
-            setBusy(true);
-            signIn()
-              .catch((err) => setError(authMessage(err)))
-              .finally(() => setBusy(false));
-          }}
-        >
-          Continuar com Google
-        </button>
-        {!cloudReady && (
-          <p>O acesso real aguarda a configuração do Firebase.</p>
-        )}
-        {emulated && <p>Emuladores locais do Firebase ativos.</p>}
-        <button
-          className="button ghost"
-          onClick={() => {
-            setDemo(true);
-            go({ name: "resumo" }, true);
-          }}
-        >
-          Ver demonstração
-        </button>
-        {error && (
-          <p className="alert" role="alert">
-            {error}
-          </p>
-        )}
-      </main>
+      <Login
+        onDemo={() => {
+          setDemo(true);
+          go({ name: "resumo" }, true);
+        }}
+      />
     );
   const backTo = (fallback: Route) => () => back(fallback);
   const piece =
@@ -575,6 +545,7 @@ export default function App() {
         <Configuracoes
           demo={demo}
           email={email}
+          google={google}
           storeCount={stores.length}
           onStores={() => go({ name: "lojas" })}
           loadFailed={loadFailed}
