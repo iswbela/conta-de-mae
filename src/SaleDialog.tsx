@@ -94,7 +94,7 @@ export default function SaleDialog({
         }}
       >
         <div className="piece-card">
-          <Thumb />
+          <Thumb photo={record.photos?.[0]} />
           <span>
             <strong>{record.name}</strong>
             <small>
@@ -229,7 +229,7 @@ export function ReceiveDialog({
         }}
       >
         <div className="piece-card">
-          <Thumb tone="amber" />
+          <Thumb tone="amber" photo={record.photos?.[0]} />
           <span>
             <strong>{record.name}</strong>
             <small>

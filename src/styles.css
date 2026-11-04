@@ -1728,3 +1728,120 @@ fieldset.plain > legend {
   border: 1px dashed #9aab8e;
   font-weight: 400;
 }
+
+/* Fotos */
+img.thumb {
+  object-fit: cover;
+  background: var(--sage);
+}
+.gallery {
+  display: grid;
+  gap: 8px;
+}
+.photo-main {
+  height: 260px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--sage);
+}
+.photo-main img,
+.photo-small img,
+.photo-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.photo-loading {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--sage-icon);
+}
+.photo-strip,
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.photo-small {
+  height: 72px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--sage);
+}
+.photo-add {
+  height: 72px;
+  border: 1px dashed #9aab8e;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.photo-add:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.photo-add.working {
+  cursor: progress;
+  opacity: 0.7;
+}
+.photo-grid .photo-add {
+  height: 80px;
+}
+.photo-tile {
+  position: relative;
+  height: 80px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--sage);
+}
+.photo-tile.main {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+.photo-tile.main img {
+  border: 2px solid var(--primary);
+  border-radius: 12px;
+}
+.photo-badge {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  background: var(--primary);
+  color: #fff;
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+.photo-remove,
+.photo-star {
+  position: absolute;
+  top: 2px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.photo-remove {
+  right: 2px;
+}
+.photo-star {
+  left: 2px;
+}
+.photo-remove svg,
+.photo-star svg {
+  width: 22px;
+  height: 22px;
+  padding: 4px;
+  border-radius: 50%;
+  background: rgb(39 59 49 / 0.7);
+}

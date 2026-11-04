@@ -23,6 +23,7 @@ import {
   today,
 } from "./domain";
 import { type Tab } from "./navigation";
+import { usePhotoUrl } from "./photos";
 export function ScreenHeader({
   title,
   description,
@@ -82,7 +83,15 @@ export function Section({
   );
 }
 export type Tone = "sage" | "amber" | "neutral";
-export function Thumb({ tone = "sage" }: { tone?: Tone }) {
+export function Thumb({
+  tone = "sage",
+  photo,
+}: {
+  tone?: Tone;
+  photo?: string;
+}) {
+  const url = usePhotoUrl(photo);
+  if (url) return <img className="thumb" src={url} alt="" />;
   return (
     <span className={"thumb " + tone} role="img" aria-label="Sem foto">
       <ImageIcon size={22} strokeWidth={1.75} aria-hidden="true" />
@@ -99,10 +108,12 @@ export function PieceRow({
   detail,
   end,
   tone,
+  photo,
   onOpen,
   action,
 }: {
   title: string;
+  photo?: string;
   tag?: ReactNode;
   detail: ReactNode;
   end?: ReactNode;
@@ -125,7 +136,7 @@ export function PieceRow({
   if (action)
     return (
       <div className="row">
-        <Thumb tone={tone} />
+        <Thumb tone={tone} photo={photo} />
         <button type="button" className="row-link" onClick={onOpen}>
           {body}
         </button>
@@ -134,7 +145,7 @@ export function PieceRow({
     );
   return (
     <button type="button" className="row" onClick={onOpen}>
-      <Thumb tone={tone} />
+      <Thumb tone={tone} photo={photo} />
       {body}
     </button>
   );

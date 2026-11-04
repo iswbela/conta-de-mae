@@ -241,3 +241,28 @@ describe("anúncio", () => {
   it("preço anunciado não gera movimentação", () =>
     expect(movements([{ ...piece, listPrice: 9990 }])).toHaveLength(1));
 });
+import { fitSize, photoPath, MAX_PHOTOS } from "./photos";
+describe("fotos", () => {
+  it("aceita até quatro caminhos de foto", () => {
+    const photos = ["users/u1/photos/test-1/a.jpg", "demo/test-1/b.jpg"];
+    expect(() => validateRecord({ ...piece, photos })).not.toThrow();
+    expect(MAX_PHOTOS).toBe(4);
+    expect(() =>
+      validateRecord({ ...piece, photos: Array(5).fill(photos[0]) }),
+    ).toThrow();
+    expect(() =>
+      validateRecord({ ...piece, photos: ["https://exemplo.com/a.jpg"] }),
+    ).toThrow();
+  });
+  it("reduz o lado maior a 1280 px sem ampliar", () => {
+    expect(fitSize(4000, 3000)).toEqual({ width: 1280, height: 960 });
+    expect(fitSize(900, 1600)).toEqual({ width: 720, height: 1280 });
+    expect(fitSize(800, 600)).toEqual({ width: 800, height: 600 });
+  });
+  it("guarda fotos da conta real na pasta da usuária", () => {
+    expect(photoPath("u1", "test-1")).toMatch(
+      /^users\/u1\/photos\/test-1\/[a-f0-9-]+\.jpg$/,
+    );
+    expect(photoPath(null, "test-1")).toMatch(/^demo\/test-1\//);
+  });
+});

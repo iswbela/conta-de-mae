@@ -1,0 +1,18 @@
+rules_version = '2';
+service firebase.storage {
+ match /b/{bucket}/o {
+  // Mesma lista de autorizados do Firestore.
+  function allowed(uid) {
+   return request.auth != null && request.auth.uid == uid
+    && firestore.exists(/databases/(default)/documents/allowedUsers/$(uid));
+  }
+  // Fotos já comprimidas no aparelho: até 300 KB, JPEG ou WebP.
+  match /users/{uid}/photos/{recordId}/{file} {
+   allow read, delete: if allowed(uid);
+   allow create: if allowed(uid)
+    && file.matches('^[a-zA-Z0-9_-]{1,64}[.](jpg|webp)$')
+    && request.resource.size <= 300 * 1024
+    && request.resource.contentType.matches('image/(jpeg|webp)');
+  }
+ }
+}

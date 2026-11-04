@@ -34,7 +34,12 @@ export function cloudMessage(err: unknown) {
     case "unauthenticated":
       return "Sua sessão expirou. Entre novamente.";
     case "resource-exhausted":
+    case "storage/quota-exceeded":
       return "Limite de uso do servidor atingido. Tente mais tarde.";
+    case "storage/unauthorized":
+      return "Sem permissão para guardar esta foto.";
+    case "storage/retry-limit-exceeded":
+      return "Sem conexão para enviar as fotos. Tente novamente.";
     default:
       return err instanceof Error && !code(err)
         ? err.message

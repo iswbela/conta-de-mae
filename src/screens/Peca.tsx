@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Check, Clock, ImageIcon, Pencil } from "lucide-react";
+import { Check, Clock, Pencil } from "lucide-react";
+import { Gallery } from "../PhotoViews";
+import { type PhotoItem } from "../photos";
 import {
   type Record,
   type Store,
@@ -22,6 +24,9 @@ type Step = { label: string; detail: string; done: boolean; waiting?: boolean };
 export default function Peca({
   record,
   stores,
+  owner,
+  onAddPhotos,
+  onPhotoError,
   backLabel,
   onBack,
   onEdit,
@@ -34,6 +39,9 @@ export default function Peca({
 }: {
   record: Record;
   stores: Store[];
+  owner: string | null;
+  onAddPhotos: (items: PhotoItem[]) => void;
+  onPhotoError: (message: string) => void;
   backLabel: string;
   onBack: () => void;
   onEdit: () => void;
@@ -101,10 +109,13 @@ export default function Peca({
       <main
         className={"screen sub" + (sold && r.received ? "" : " with-footer")}
       >
-        <div className="photo-empty" role="img" aria-label="Sem foto">
-          <ImageIcon size={40} strokeWidth={1.5} aria-hidden="true" />
-          <span>Sem foto</span>
-        </div>
+        <Gallery
+          paths={r.photos ?? []}
+          owner={owner}
+          recordId={r.id}
+          onAdd={onAddPhotos}
+          onError={onPhotoError}
+        />
         <div className="piece-title">
           <Tag tone={status.tone}>{status.label}</Tag>
           <h1>{r.name}</h1>
@@ -142,7 +153,9 @@ export default function Peca({
           description={
             sold
               ? "Quanto você pagou, por quanto vendeu e quanto sobrou para você."
-              : "Quanto você pagou e por quanto a peça está anunciada."
+              : r.listPrice != null
+                ? "Quanto você pagou e por quanto a peça está anunciada."
+                : "Quanto você pagou pela peça."
           }
         >
           <dl className="card inset facts">

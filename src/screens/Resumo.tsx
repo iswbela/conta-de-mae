@@ -134,6 +134,7 @@ export default function Resumo({
             {sales.slice(0, 3).map((r) => (
               <PieceRow
                 key={r.id}
+                photo={r.photos?.[0]}
                 tone="neutral"
                 title={r.name}
                 detail={

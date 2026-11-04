@@ -21,6 +21,8 @@ export type Record = {
   // Preço do anúncio, em centavos; só informativo, não gera movimentação.
   listPrice?: number | null;
   listingStoreIds?: string[];
+  // Caminhos das fotos; a primeira aparece nas listas.
+  photos?: string[];
 };
 export type StoreType =
   "brecho" | "bazar" | "feira" | "site" | "rede" | "fisica" | "outro";

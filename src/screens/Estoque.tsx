@@ -101,6 +101,7 @@ export default function Estoque({
             {found.forSale.map((r) => (
               <PieceRow
                 key={r.id}
+                photo={r.photos?.[0]}
                 title={r.name}
                 tag={r.reserved && <Tag tone="amber">Reservada</Tag>}
                 detail={
@@ -141,6 +142,7 @@ export default function Estoque({
             {found.pending.map((r) => (
               <PieceRow
                 key={r.id}
+                photo={r.photos?.[0]}
                 tone="amber"
                 title={r.name}
                 detail={
@@ -182,6 +184,7 @@ export default function Estoque({
               return (
                 <PieceRow
                   key={r.id}
+                  photo={r.photos?.[0]}
                   tone="neutral"
                   title={r.name}
                   detail={`Vendida ${shortDate(r.saleDate)} por ${money(r.sale!)}`}

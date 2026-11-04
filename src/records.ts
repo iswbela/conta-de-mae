@@ -75,6 +75,15 @@ export function validateRecord(value: unknown): asserts value is Record {
   )
     throw Error("Loja inválida.");
   if (!(
+    r.photos === undefined ||
+    (Array.isArray(r.photos) &&
+      r.photos.length <= 4 &&
+      r.photos.every(
+        (p) => typeof p === "string" && /^[a-zA-Z0-9/_.-]{1,300}$/.test(p),
+      ))
+  ))
+    throw Error("Fotos inválidas.");
+  if (!(
     r.listPrice === undefined ||
     r.listPrice === null ||
     amount(r.listPrice)

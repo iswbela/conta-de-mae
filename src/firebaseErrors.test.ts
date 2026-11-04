@@ -36,3 +36,9 @@ describe("mensagens do Firebase", () => {
     expect(cloudMessage(fail("permission-denied"))).toMatch(/não autorizado/);
   });
 });
+describe("erros do armazenamento de fotos", () => {
+  it("traduz falta de permissão", () =>
+    expect(cloudMessage({ code: "storage/unauthorized" })).toBe(
+      "Sem permissão para guardar esta foto.",
+    ));
+});

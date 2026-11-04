@@ -10,6 +10,8 @@ import {
   today,
 } from "../domain";
 import { MoneyField, Preview, Section } from "../ui";
+import { PhotoEditor } from "../PhotoViews";
+import { type PhotoItem } from "../photos";
 import {
   type Place,
   ListingField,
@@ -25,6 +27,7 @@ export default function EditarPeca({
   error,
   onSave,
   onCancel,
+  owner,
 }: {
   record: Record;
   stores: Store[];
@@ -32,7 +35,8 @@ export default function EditarPeca({
   isNew: boolean;
   busy: boolean;
   error: string;
-  onSave: (r: Record) => void;
+  onSave: (r: Record, pending: PhotoItem[], removed: string[]) => void;
+  owner: string | null;
   onCancel: () => void;
 }) {
   const sold = record.sale !== null;
@@ -59,7 +63,10 @@ export default function EditarPeca({
     [saleDate, setSaleDate] = useState(record.saleDate),
     [paid, setPaid] = useState(!!record.received),
     [received, setReceived] = useState(record.received || today()),
-    [problem, setProblem] = useState("");
+    [problem, setProblem] = useState(""),
+    [photos, setPhotos] = useState<PhotoItem[]>(
+      (record.photos ?? []).map((path) => ({ path })),
+    );
   // O aviso fica no fim do formulário; traz para a vista ao aparecer.
   useEffect(() => {
     if (problem || error)
@@ -142,13 +149,33 @@ export default function EditarPeca({
               throw Error("As taxas não podem exceder a venda.");
             if (next.received && next.received < next.saleDate)
               throw Error("O recebimento não pode ser anterior à venda.");
-            onSave(next);
+            next.photos = photos.map((p) => p.path);
+            onSave(
+              next,
+              photos.filter((p) => p.blob),
+              (record.photos ?? []).filter(
+                (path) => !next.photos!.includes(path),
+              ),
+            );
           } catch (err) {
             setProblem((err as Error).message);
           }
         }}
       >
         <fieldset className="plain form-sections" disabled={busy}>
+          <Section
+            id="sec-fotos"
+            title="Fotos"
+            description="A primeira foto aparece nas listas. Toque na estrela para escolher a principal."
+          >
+            <PhotoEditor
+              items={photos}
+              owner={owner}
+              recordId={record.id}
+              onChange={setPhotos}
+              onError={setProblem}
+            />
+          </Section>
           <Section id="sec-peca" title="A peça">
             <div className="fields">
               <label className="field">

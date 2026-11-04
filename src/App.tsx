@@ -45,6 +45,7 @@ import Peca from "./screens/Peca";
 import EditarPeca from "./screens/EditarPeca";
 import Configuracoes from "./screens/Configuracoes";
 import Lojas from "./screens/Lojas";
+import { PhotoContext, cloudPhotos, demoPhotos, syncPhotos } from "./photos";
 const empty = (): Record => ({
   id: crypto.randomUUID(),
   name: "",
@@ -94,6 +95,8 @@ export default function App() {
     [lastTab, setLastTab] = useState<Tab>("estoque");
   const { route, go, back } = useRoute();
   const original = useRef<Record | undefined>(undefined);
+  const photos = demo ? demoPhotos : cloudPhotos;
+  const photoOwner = demo ? null : uid;
   const migrated = useRef(false);
   const openSheet = (next: Sheet) => {
     original.current = records.find((x) => x.id === next.record.id);
@@ -303,6 +306,32 @@ export default function App() {
       setBusy(false);
     }
   }
+  // Fotos novas sobem antes do registro; as retiradas saem depois.
+  async function savePiece(
+    r: Record,
+    pending: { path: string; blob?: Blob }[],
+    removed: string[],
+  ) {
+    const fresh = pending.filter(
+      (p): p is { path: string; blob: Blob } => !!p.blob,
+    );
+    if (!photos) {
+      if (fresh.length) {
+        setError("As fotos ainda não estão disponíveis nesta conta.");
+        return false;
+      }
+      return save(r);
+    }
+    setBusy(true);
+    try {
+      return await syncPhotos(photos, fresh, removed, () => save(r));
+    } catch (err) {
+      setError(cloudMessage(err));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
   async function chooseBackup(file: File | undefined) {
     if (!file) return;
     try {
@@ -469,14 +498,33 @@ export default function App() {
           key={"peca-" + piece.id}
           record={piece}
           stores={stores}
+          owner={photoOwner}
+          onAddPhotos={(items) => {
+            original.current = piece;
+            void savePiece(
+              {
+                ...piece,
+                photos: [...(piece.photos ?? []), ...items.map((i) => i.path)],
+              },
+              items,
+              [],
+            );
+          }}
+          onPhotoError={setError}
           backLabel={tabLabel[lastTab]}
           onBack={backTo({ name: lastTab })}
           onEdit={() => go({ name: "editar", id: piece.id })}
           onSell={() => openSheet({ type: "sale", record: piece })}
           onReceive={() => openSheet({ type: "receive", record: piece })}
-          onSave={(r, remove) => {
+          onSave={async (r, remove) => {
             original.current = piece;
-            return save(r, remove);
+            const ok = await save(r, remove);
+            // Sem a peça, as fotos dela não têm mais uso.
+            if (ok && remove && photos)
+              await Promise.allSettled(
+                (piece.photos ?? []).map((path) => photos.remove(path)),
+              );
+            return ok;
           }}
           onDeleted={() => go({ name: lastTab }, true)}
           busy={busy}
@@ -492,6 +540,7 @@ export default function App() {
           key={"editar-" + draft.id}
           record={draft}
           stores={stores}
+          owner={photoOwner}
           onSaveStore={saveStore}
           isNew={!route.id}
           busy={busy}
@@ -499,8 +548,8 @@ export default function App() {
           onCancel={backTo(
             route.id ? { name: "peca", id: route.id } : { name: lastTab },
           )}
-          onSave={async (r) => {
-            if (!(await save(r))) return;
+          onSave={async (r, pending, removed) => {
+            if (!(await savePiece(r, pending, removed))) return;
             if (route.id) back({ name: "peca", id: r.id });
             else go({ name: "peca", id: r.id }, true);
           }}
@@ -556,112 +605,116 @@ export default function App() {
   }
   const isTab = (tabs as string[]).includes(route.name);
   return (
-    <div className="app">
-      {!isTab && alerts && route.name !== "peca" && (
-        <div className="screen-alerts">{alerts}</div>
-      )}
-      {screen}
-      {isTab && (
-        <>
-          {route.name === "movimentacoes" ? (
-            <Fab
-              label="Despesa ou entrada"
-              onClick={() =>
-                openSheet({
-                  type: "avulso",
-                  record: { ...empty(), kind: "expense" },
-                  isNew: true,
-                })
-              }
-            />
-          ) : (
-            <Fab label="Nova peça" onClick={() => go({ name: "editar" })} />
-          )}
-          <TabBar
-            current={route.name as Tab}
-            onSelect={(tab) => go({ name: tab }, tab === route.name)}
-          />
-        </>
-      )}
-      <p className="toast" role="status">
-        {notice}
-      </p>
-      {sheet?.type === "sale" && (
-        <SaleDialog
-          key={sheet.type + "-" + sheet.record.id}
-          record={sheet.record}
-          stores={stores}
-          onSaveStore={saveStore}
-          saveError={error}
-          onSave={save}
-          onClose={() => setSheet(null)}
-        />
-      )}
-      {sheet?.type === "receive" && (
-        <ReceiveDialog
-          key={sheet.type + "-" + sheet.record.id}
-          record={sheet.record}
-          stores={stores}
-          saveError={error}
-          onSave={save}
-          onClose={() => setSheet(null)}
-        />
-      )}
-      {sheet?.type === "avulso" && (
-        <AvulsoDialog
-          key={sheet.type + "-" + sheet.record.id}
-          record={sheet.record}
-          isNew={sheet.isNew}
-          busy={busy}
-          saveError={error}
-          onSave={save}
-          onClose={() => setSheet(null)}
-        />
-      )}
-      {restore && (
-        <Dialog
-          title="Restaurar demonstração?"
-          description={`A cópia contém ${restore.records.length} registros e ${restore.stores.length} lojas. Os ${records.length} registros e ${stores.length} lojas locais atuais serão substituídos. Baixe uma cópia antes de continuar.`}
-          onClose={() => setRestore(null)}
-        >
-          <p className="footnote">
-            Esta operação afeta somente a demonstração deste navegador.
-          </p>
-          <div className="sheet-actions">
-            <button
-              className="button primary"
-              onClick={() => {
-                try {
-                  localStorage.setItem(
-                    DEMO_KEY,
-                    JSON.stringify(restore.records),
-                  );
-                  localStorage.setItem(
-                    DEMO_STORES_KEY,
-                    JSON.stringify(restore.stores),
-                  );
-                  setRecords(restore.records);
-                  setStores(restore.stores);
-                  migrated.current = false;
-                  setLoaded({ records: true, stores: true });
-                  setLoadFailed(false);
-                  setRestore(null);
-                  setError("");
-                  setNotice("Cópia restaurada.");
-                } catch {
-                  setError("Não há espaço disponível para restaurar a cópia.");
+    <PhotoContext.Provider value={photos}>
+      <div className="app">
+        {!isTab && alerts && route.name !== "peca" && (
+          <div className="screen-alerts">{alerts}</div>
+        )}
+        {screen}
+        {isTab && (
+          <>
+            {route.name === "movimentacoes" ? (
+              <Fab
+                label="Despesa ou entrada"
+                onClick={() =>
+                  openSheet({
+                    type: "avulso",
+                    record: { ...empty(), kind: "expense" },
+                    isNew: true,
+                  })
                 }
-              }}
-            >
-              Restaurar dados locais
-            </button>
-            <button className="button ghost" onClick={() => setRestore(null)}>
-              Cancelar
-            </button>
-          </div>
-        </Dialog>
-      )}
-    </div>
+              />
+            ) : (
+              <Fab label="Nova peça" onClick={() => go({ name: "editar" })} />
+            )}
+            <TabBar
+              current={route.name as Tab}
+              onSelect={(tab) => go({ name: tab }, tab === route.name)}
+            />
+          </>
+        )}
+        <p className="toast" role="status">
+          {notice}
+        </p>
+        {sheet?.type === "sale" && (
+          <SaleDialog
+            key={sheet.type + "-" + sheet.record.id}
+            record={sheet.record}
+            stores={stores}
+            onSaveStore={saveStore}
+            saveError={error}
+            onSave={save}
+            onClose={() => setSheet(null)}
+          />
+        )}
+        {sheet?.type === "receive" && (
+          <ReceiveDialog
+            key={sheet.type + "-" + sheet.record.id}
+            record={sheet.record}
+            stores={stores}
+            saveError={error}
+            onSave={save}
+            onClose={() => setSheet(null)}
+          />
+        )}
+        {sheet?.type === "avulso" && (
+          <AvulsoDialog
+            key={sheet.type + "-" + sheet.record.id}
+            record={sheet.record}
+            isNew={sheet.isNew}
+            busy={busy}
+            saveError={error}
+            onSave={save}
+            onClose={() => setSheet(null)}
+          />
+        )}
+        {restore && (
+          <Dialog
+            title="Restaurar demonstração?"
+            description={`A cópia contém ${restore.records.length} registros e ${restore.stores.length} lojas. Os ${records.length} registros e ${stores.length} lojas locais atuais serão substituídos. Baixe uma cópia antes de continuar.`}
+            onClose={() => setRestore(null)}
+          >
+            <p className="footnote">
+              Esta operação afeta somente a demonstração deste navegador.
+            </p>
+            <div className="sheet-actions">
+              <button
+                className="button primary"
+                onClick={() => {
+                  try {
+                    localStorage.setItem(
+                      DEMO_KEY,
+                      JSON.stringify(restore.records),
+                    );
+                    localStorage.setItem(
+                      DEMO_STORES_KEY,
+                      JSON.stringify(restore.stores),
+                    );
+                    setRecords(restore.records);
+                    setStores(restore.stores);
+                    migrated.current = false;
+                    setLoaded({ records: true, stores: true });
+                    setLoadFailed(false);
+                    setRestore(null);
+                    setError("");
+                    setNotice("Cópia restaurada.");
+                  } catch {
+                    setError(
+                      "Não há espaço disponível para restaurar a cópia.",
+                    );
+                  }
+                }}
+              >
+                Restaurar dados locais
+              </button>
+              <button className="button ghost" onClick={() => setRestore(null)}>
+                Cancelar
+              </button>
+            </div>
+          </Dialog>
+        )}
+      </div>
+    </PhotoContext.Provider>
   );
 }
 function Missing({ onBack }: { onBack: () => void }) {
