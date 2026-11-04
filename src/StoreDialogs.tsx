@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, ChevronDown, Plus, Search } from "lucide-react";
+import { Check, ChevronDown, Plus, Search, X } from "lucide-react";
 import Dialog from "./Dialog";
 import { type Store, type StoreType, matchesText, storeTypes } from "./domain";
 import { checkStoreName, emptyStore, validateStore } from "./records";
@@ -326,5 +326,68 @@ export function ChooseStore({
         />
       )}
     </Dialog>
+  );
+}
+// Onde anunciou: vários lugares, como etiquetas que se tiram com um toque.
+export function ListingField({
+  ids,
+  stores,
+  onChange,
+  onSaveStore,
+}: {
+  ids: string[];
+  stores: Store[];
+  onChange: (ids: string[]) => void;
+  onSaveStore: (s: Store) => Promise<boolean>;
+}) {
+  const [open, setOpen] = useState(false);
+  const chosen = ids
+    .map((id) => stores.find((s) => s.id === id))
+    .filter((s): s is Store => !!s);
+  return (
+    <div className="field">
+      <span>
+        Onde anunciou{" "}
+        <span className="optional">pode ser mais de um lugar</span>
+      </span>
+      <div className="chips">
+        {chosen.map((s) => (
+          <span key={s.id} className="chip-tag">
+            {s.name}
+            <button
+              type="button"
+              aria-label={`Tirar ${s.name}`}
+              onClick={() => onChange(ids.filter((id) => id !== s.id))}
+            >
+              <X size={14} strokeWidth={2.5} aria-hidden="true" />
+            </button>
+          </span>
+        ))}
+        <button
+          type="button"
+          className="chip add"
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+        >
+          <Plus size={14} strokeWidth={2.5} aria-hidden="true" />
+          Adicionar lugar
+        </button>
+      </div>
+      {open && (
+        <ChooseStore
+          title="Onde anunciou"
+          stores={stores}
+          selected={ids}
+          multiple
+          onToggle={(id) =>
+            onChange(
+              ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id],
+            )
+          }
+          onSaveStore={onSaveStore}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </div>
   );
 }

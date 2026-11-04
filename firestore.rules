@@ -19,7 +19,7 @@ service cloud.firestore {
   // Espelha validateRecord em src/records.ts.
   function validRecord(r, id) {
    return r.keys().hasAll(['id','name','kind','cost','date','origin','notes','historical','reserved','sale','fees','saleDate','received'])
-    && r.keys().hasOnly(['id','name','kind','cost','date','origin','notes','historical','reserved','sale','fees','saleDate','received','saleChannel','purchaseStoreId','saleStoreId','saleStoreOther'])
+    && r.keys().hasOnly(['id','name','kind','cost','date','origin','notes','historical','reserved','sale','fees','saleDate','received','saleChannel','purchaseStoreId','saleStoreId','saleStoreOther','listPrice','listingStoreIds'])
     && r.id == id
     && r.name is string && r.name.size() > 0 && r.name.size() <= 120
     && r.kind in ['piece','expense','income']
@@ -31,6 +31,8 @@ service cloud.firestore {
     && (!('saleChannel' in r) || text(r.saleChannel, 200))
     && storeRef(r, 'purchaseStoreId') && storeRef(r, 'saleStoreId')
     && (!('saleStoreOther' in r) || text(r.saleStoreOther, 200))
+    && (!('listPrice' in r) || r.listPrice == null || amount(r.listPrice))
+    && (!('listingStoreIds' in r) || (r.listingStoreIds is list && r.listingStoreIds.size() <= 20))
     && (r.sale == null
      ? r.received == '' && r.saleDate == '' && r.fees == 0
      : amount(r.sale) && r.kind == 'piece' && day(r.saleDate) && r.fees <= r.sale

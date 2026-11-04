@@ -6,6 +6,7 @@ import {
   daysBetween,
   fullDate,
   money,
+  listingPlaces,
   net,
   purchasePlace,
   salePlace,
@@ -141,7 +142,7 @@ export default function Peca({
           description={
             sold
               ? "Quanto você pagou, por quanto vendeu e quanto sobrou para você."
-              : "Quanto você pagou pela peça."
+              : "Quanto você pagou e por quanto a peça está anunciada."
           }
         >
           <dl className="card inset facts">
@@ -153,6 +154,12 @@ export default function Peca({
                 {r.cost === null ? "Não informado" : money(r.cost)}
               </dd>
             </div>
+            {r.listPrice != null && (
+              <div>
+                <dt className="muted">Anunciada por</dt>
+                <dd className="muted">{money(r.listPrice)}</dd>
+              </div>
+            )}
             {sold && (
               <>
                 <div>
@@ -192,6 +199,12 @@ export default function Peca({
         {sold && (
           <Section id="sec-venda" title="Sobre a venda">
             <dl className="card inset facts">
+              {listingPlaces(r, stores) && (
+                <div>
+                  <dt className="muted">Anunciada em</dt>
+                  <dd>{listingPlaces(r, stores)}</dd>
+                </div>
+              )}
               <div>
                 <dt className="muted">Onde vendeu</dt>
                 <dd>{salePlace(r, stores) || "Não informado"}</dd>
@@ -207,6 +220,16 @@ export default function Peca({
                 ) : (
                   <dd className="negative strong">Ainda não recebido</dd>
                 )}
+              </div>
+            </dl>
+          </Section>
+        )}
+        {!sold && listingPlaces(r, stores) && (
+          <Section id="sec-anuncio" title="Sobre o anúncio">
+            <dl className="card inset facts">
+              <div>
+                <dt className="muted">Anunciada em</dt>
+                <dd>{listingPlaces(r, stores)}</dd>
               </div>
             </dl>
           </Section>

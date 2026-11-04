@@ -19,6 +19,7 @@ Node.js 22.12+ ou 24+. Instale com `npm install` e inicie com `npm run dev`.
 - Detalhe da peça com situação em etapas, valores, desfazer venda e exclusão com confirmação.
 - Painéis próprios para registrar venda, confirmar recebimento e lançar despesas ou entradas avulsas.
 - Cadastro de lojas (brechós, bazares, feiras, sites, redes) em Configurações, escolhidas com busca em "Onde comprou" e "Onde vendeu", com opção de nome livre. Lojas em uso não podem ser excluídas.
+- Preço anunciado e lugares de anúncio por peça: o Estoque mostra o preço anunciado, e "Registrar venda" já vem com esse preço e com a primeira loja do anúncio. O valor de compra aparece só no detalhe e na edição.
 - Na primeira abertura após a atualização, os textos de origem e canal já registrados viram lojas vinculadas às peças; os textos continuam guardados.
 - Exportação CSV de peças (em Configurações) e de movimentações, com proteção contra fórmulas.
 - Cópia JSON completa, com registros e lojas; restauração validada e confirmada na demonstração. Cópias antigas, sem lojas, continuam aceitas.

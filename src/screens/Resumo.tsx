@@ -55,6 +55,7 @@ export default function Resumo({
         r.kind === "piece" && r.sale !== null && inPeriod(r.saleDate, period),
     )
     .sort((a, b) => b.saleDate.localeCompare(a.saleDate));
+  const listed = stock.forSale.reduce((s, r) => s + (r.listPrice ?? 0), 0);
   const oldest = stock.forSale
     .filter((r) => stale(r, now))
     .sort((a, b) => a.date.localeCompare(b.date))[0];
@@ -185,6 +186,11 @@ export default function Resumo({
             </span>
             <ChevronRight size={18} aria-hidden="true" />
           </span>
+          {listed > 0 && (
+            <span className="stock-sum">
+              Somando os anúncios: <strong>{money(listed)}</strong>
+            </span>
+          )}
           {oldest && (
             <span className="stock-alert">
               <Clock size={18} aria-hidden="true" />

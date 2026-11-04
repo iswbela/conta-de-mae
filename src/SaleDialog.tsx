@@ -4,6 +4,7 @@ import {
   type Record,
   type Store,
   centsOrNull,
+  fieldValue,
   money,
   net,
   profit,
@@ -49,9 +50,15 @@ export default function SaleDialog({
   saveError = "",
 }: Props & { onSaveStore: (s: Store) => Promise<boolean> }) {
   const { error, busy, submit } = useSubmit(onSave, onClose);
-  const [price, setPrice] = useState(""),
+  // O preço vem do anúncio e o lugar, da primeira loja onde foi anunciada.
+  const listed = (record.listingStoreIds ?? []).find((id) =>
+    stores.some((s) => s.id === id),
+  );
+  const [price, setPrice] = useState(fieldValue(record.listPrice)),
     [fees, setFees] = useState("0"),
-    [place, setPlace] = useState<Place>(noPlace),
+    [place, setPlace] = useState<Place>(
+      listed ? { storeId: listed, other: "" } : noPlace,
+    ),
     [date, setDate] = useState(today()),
     [paid, setPaid] = useState(false),
     [received, setReceived] = useState(today());
@@ -91,9 +98,11 @@ export default function SaleDialog({
           <span>
             <strong>{record.name}</strong>
             <small>
-              {record.cost === null
-                ? "Sem valor de compra"
-                : "Comprada por " + money(record.cost)}
+              {record.listPrice != null
+                ? "Anunciada por " + money(record.listPrice)
+                : record.cost === null
+                  ? "Sem valor de compra"
+                  : "Comprada por " + money(record.cost)}
             </small>
           </span>
         </div>
@@ -104,6 +113,11 @@ export default function SaleDialog({
             required
             value={price}
             onChange={setPrice}
+            hint={
+              record.listPrice != null
+                ? "Já vem com o preço do anúncio. Mude se vendeu por outro valor."
+                : undefined
+            }
           />
           <MoneyField
             label="Taxas descontadas"
@@ -113,6 +127,12 @@ export default function SaleDialog({
           />
           <StoreField
             label="Onde vendeu"
+            hint={
+              listed
+                ? "Já vem com o lugar onde a peça foi anunciada. Toque para escolher outra loja."
+                : undefined
+            }
+            suggested={record.listingStoreIds}
             place={place}
             stores={stores}
             onChange={setPlace}

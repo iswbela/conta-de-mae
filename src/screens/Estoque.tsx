@@ -112,7 +112,16 @@ export default function Estoque({
                     inStock(r, now)
                   )
                 }
-                end={<small>sem preço</small>}
+                end={
+                  r.listPrice != null ? (
+                    <>
+                      <strong>{money(r.listPrice)}</strong>
+                      <small>anunciado</small>
+                    </>
+                  ) : (
+                    <small>sem preço</small>
+                  )
+                }
                 onOpen={() => open(r)}
               />
             ))}

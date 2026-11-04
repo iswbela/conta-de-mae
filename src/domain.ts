@@ -18,6 +18,9 @@ export type Record = {
   saleStoreId?: string;
   // Nome livre escolhido em "Outro", só para esta venda.
   saleStoreOther?: string;
+  // Preço do anúncio, em centavos; só informativo, não gera movimentação.
+  listPrice?: number | null;
+  listingStoreIds?: string[];
 };
 export type StoreType =
   "brecho" | "bazar" | "feira" | "site" | "rede" | "fisica" | "outro";
@@ -47,8 +50,16 @@ export const salePlace = (r: Record, stores: Store[]) =>
 // Em quantas peças a loja aparece, para mostrar o uso e impedir exclusão.
 export const storeUse = (store: Store, records: Record[]) =>
   records.filter(
-    (r) => r.purchaseStoreId === store.id || r.saleStoreId === store.id,
+    (r) =>
+      r.purchaseStoreId === store.id ||
+      r.saleStoreId === store.id ||
+      !!r.listingStoreIds?.includes(store.id),
   ).length;
+export const listingPlaces = (r: Record, stores: Store[]) =>
+  (r.listingStoreIds ?? [])
+    .map((id) => stores.find((s) => s.id === id)?.name)
+    .filter(Boolean)
+    .join(", ");
 const brl = new Intl.NumberFormat("pt-BR", {
   style: "currency",
   currency: "BRL",
@@ -291,6 +302,7 @@ export function exportPieces(records: Record[]) {
       "Data da compra",
       "Origem",
       "Custo (R$)",
+      "Preço anunciado (R$)",
       "Venda (R$)",
       "Taxas (R$)",
       "Data da venda",
@@ -306,6 +318,7 @@ export function exportPieces(records: Record[]) {
         r.date,
         r.origin,
         r.cost === null ? "" : (r.cost / 100).toFixed(2),
+        r.listPrice == null ? "" : (r.listPrice / 100).toFixed(2),
         r.sale === null ? "" : (r.sale / 100).toFixed(2),
         (r.fees / 100).toFixed(2),
         r.saleDate,

@@ -212,3 +212,32 @@ describe("migração para lojas", () => {
     expect(purchasePlace(piece, [])).toBe("Loja");
   });
 });
+describe("anúncio", () => {
+  it("aceita preço anunciado e lugares de anúncio", () => {
+    expect(() =>
+      validateRecord({ ...piece, listPrice: 13990, listingStoreIds: ["s-1"] }),
+    ).not.toThrow();
+    expect(() => validateRecord({ ...piece, listPrice: null })).not.toThrow();
+  });
+  it("rejeita preço anunciado fracionário ou negativo", () => {
+    expect(() => validateRecord({ ...piece, listPrice: 1.5 })).toThrow();
+    expect(() => validateRecord({ ...piece, listPrice: -1 })).toThrow();
+  });
+  it("rejeita lista de anúncio inválida", () => {
+    expect(() =>
+      validateRecord({ ...piece, listingStoreIds: "s-1" as never }),
+    ).toThrow();
+    expect(() =>
+      validateRecord({
+        ...piece,
+        listingStoreIds: Array.from({ length: 21 }, (_, i) => "s" + i),
+      }),
+    ).toThrow();
+  });
+  it("loja de anúncio conta como uso", () =>
+    expect(() =>
+      assertStoreFree(store, [{ ...piece, listingStoreIds: ["s-1"] }]),
+    ).toThrow());
+  it("preço anunciado não gera movimentação", () =>
+    expect(movements([{ ...piece, listPrice: 9990 }])).toHaveLength(1));
+});

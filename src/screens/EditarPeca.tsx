@@ -10,7 +10,12 @@ import {
   today,
 } from "../domain";
 import { MoneyField, Preview, Section } from "../ui";
-import { type Place, StoreField, placeName } from "../StoreDialogs";
+import {
+  type Place,
+  ListingField,
+  StoreField,
+  placeName,
+} from "../StoreDialogs";
 export default function EditarPeca({
   record,
   stores,
@@ -41,6 +46,8 @@ export default function EditarPeca({
     [date, setDate] = useState(record.date),
     [historical, setHistorical] = useState(record.historical),
     [reserved, setReserved] = useState(record.reserved),
+    [listPrice, setListPrice] = useState(fieldValue(record.listPrice)),
+    [listing, setListing] = useState(record.listingStoreIds ?? []),
     [sale, setSale] = useState(fieldValue(record.sale)),
     [fees, setFees] = useState(fieldValue(record.fees)),
     [soldAt, setSoldAt] = useState<Place>({
@@ -63,6 +70,9 @@ export default function EditarPeca({
   const saleCents = centsOrNull(sale),
     feesCents = centsOrNull(fees || "0"),
     costCents = centsOrNull(cost);
+  const listCents = centsOrNull(listPrice);
+  const listProfit =
+    listCents !== null && costCents !== null ? listCents - costCents : null;
   const receives =
     saleCents !== null && feesCents !== null ? saleCents - feesCents : null;
   const result =
@@ -100,6 +110,10 @@ export default function EditarPeca({
               purchaseStoreId: bought.storeId,
               historical,
               reserved: sold ? false : reserved,
+              listPrice: listPrice.trim() ? cents(listPrice.trim()) : null,
+              listingStoreIds: listing.filter((id) =>
+                stores.some((s) => s.id === id),
+              ),
               sale: sold && sale.trim() ? cents(sale.trim()) : null,
               fees: sold ? cents(fees.trim() || "0") : 0,
               saleDate: sold ? saleDate : "",
@@ -208,25 +222,60 @@ export default function EditarPeca({
               </label>
             </div>
           </Section>
-          {!sold && (
-            <Section
-              id="sec-anuncio"
-              title="Anúncio"
-              description="Como a peça aparece no Estoque enquanto está à venda."
-            >
-              <label className="check-card">
-                <input
-                  type="checkbox"
-                  checked={reserved}
-                  onChange={(e) => setReserved(e.target.checked)}
-                />
-                <span>
-                  <strong>Reservada para alguém</strong>
-                  <small>Continua à venda, com a etiqueta “Reservada”.</small>
-                </span>
-              </label>
-            </Section>
-          )}
+          <Section
+            id="sec-anuncio"
+            title="Anúncio"
+            description="O preço que aparece no Estoque enquanto a peça está à venda."
+          >
+            <div className="fields">
+              <MoneyField
+                label="Preço anunciado"
+                value={listPrice}
+                onChange={setListPrice}
+              />
+              <ListingField
+                ids={listing}
+                stores={stores}
+                onChange={setListing}
+                onSaveStore={onSaveStore}
+              />
+              {!sold && (
+                <label className="check-card">
+                  <input
+                    type="checkbox"
+                    checked={reserved}
+                    onChange={(e) => setReserved(e.target.checked)}
+                  />
+                  <span>
+                    <strong>Reservada para alguém</strong>
+                    <small>Continua à venda, com a etiqueta “Reservada”.</small>
+                  </span>
+                </label>
+              )}
+              {!sold && listCents !== null && (
+                <Preview>
+                  <div>
+                    <span>Se vender pelo anunciado</span>
+                    <strong>{money(listCents)}</strong>
+                  </div>
+                  <div>
+                    <span>Lucro, antes das taxas</span>
+                    <strong
+                      className={
+                        listProfit !== null && listProfit < 0
+                          ? "negative"
+                          : "positive"
+                      }
+                    >
+                      {listProfit === null
+                        ? "sem valor de compra"
+                        : signed(listProfit)}
+                    </strong>
+                  </div>
+                </Preview>
+              )}
+            </div>
+          </Section>
           {sold && (
             <Section
               id="sec-venda"
@@ -249,6 +298,7 @@ export default function EditarPeca({
                 </div>
                 <StoreField
                   label="Onde vendeu"
+                  suggested={listing}
                   place={soldAt}
                   stores={stores}
                   onChange={setSoldAt}

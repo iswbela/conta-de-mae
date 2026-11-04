@@ -65,9 +65,21 @@ export function validateRecord(value: unknown): asserts value is Record {
   if (
     !optionalId(r.purchaseStoreId) ||
     !optionalId(r.saleStoreId) ||
-    !optionalText(r.saleStoreOther, 200)
+    !optionalText(r.saleStoreOther, 200) ||
+    !(
+      r.listingStoreIds === undefined ||
+      (Array.isArray(r.listingStoreIds) &&
+        r.listingStoreIds.length <= 20 &&
+        r.listingStoreIds.every((id) => typeof id === "string" && ID.test(id)))
+    )
   )
     throw Error("Loja inválida.");
+  if (!(
+    r.listPrice === undefined ||
+    r.listPrice === null ||
+    amount(r.listPrice)
+  ))
+    throw Error("Preço anunciado inválido.");
   if (r.cost === null && !(r.kind === "piece" && r.historical))
     throw Error("Informe o custo ou valor.");
   if (r.sale === null) {
