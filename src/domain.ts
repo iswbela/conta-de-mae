@@ -23,7 +23,11 @@ export type Record = {
   listingStoreIds?: string[];
   // Caminhos das fotos; a primeira aparece nas listas.
   photos?: string[];
+  // Código do anúncio no Enjoei, para comparar com o perfil da usuária.
+  enjoeiId?: string;
 };
+// Configurações da conta; por enquanto, só o perfil no Enjoei, sem o @.
+export type Profile = { enjoei: string };
 export type StoreType =
   "brecho" | "bazar" | "feira" | "site" | "rede" | "fisica" | "outro";
 export type Store = {

@@ -21,8 +21,13 @@ import {
   setDoc,
 } from "firebase/firestore";
 import { auth, db } from "./firebase";
-import { type Record, type Store } from "./domain";
-import { sameRecord, validateRecord, validateStore } from "./records";
+import { type Profile, type Record, type Store } from "./domain";
+import {
+  sameRecord,
+  validateProfile,
+  validateRecord,
+  validateStore,
+} from "./records";
 import {
   ConflictError,
   ignoredAuthError,
@@ -155,4 +160,32 @@ export async function saveStore(uid: string, store: Store, remove = false) {
   const ref = doc(stores(uid), store.id);
   if (remove) await deleteDoc(ref);
   else await setDoc(ref, store);
+}
+const profile = (uid: string) => {
+  if (!db) throw Error("Firebase não configurado.");
+  return doc(db, "users", uid, "settings", "profile");
+};
+// Sem documento, o perfil vem vazio.
+export function watchProfile(
+  uid: string,
+  next: (profile: Profile) => void,
+  fail: (err: unknown) => void,
+) {
+  return onSnapshot(
+    profile(uid),
+    (snapshot) => {
+      try {
+        const p = snapshot.exists() ? snapshot.data() : { enjoei: "" };
+        validateProfile(p);
+        next(p);
+      } catch (err) {
+        fail(err);
+      }
+    },
+    fail,
+  );
+}
+export async function saveProfile(uid: string, next: Profile) {
+  validateProfile(next);
+  await setDoc(profile(uid), next);
 }

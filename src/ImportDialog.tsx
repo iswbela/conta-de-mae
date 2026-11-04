@@ -10,6 +10,7 @@ import {
 import { type PhotoItem, compress, photoPath, usePhotos } from "./photos";
 export type ImportResult = {
   site: ImportSite;
+  id: string;
   title: string;
   price: number | null;
   photos: PhotoItem[];
@@ -90,6 +91,7 @@ export default function ImportDialog({
               }
               onImport({
                 site,
+                id: found.id,
                 title: found.title,
                 price: found.price,
                 photos: items,

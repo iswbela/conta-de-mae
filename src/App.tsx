@@ -7,6 +7,8 @@ import {
   saveRecord,
   watchStores,
   saveStore as saveCloudStore,
+  watchProfile,
+  saveProfile,
 } from "./cloud";
 import { accessDenied, cloudMessage } from "./firebaseErrors";
 import {
@@ -23,7 +25,10 @@ import SaleDialog, { ReceiveDialog } from "./SaleDialog";
 import AvulsoDialog from "./AvulsoDialog";
 import {
   DEMO_KEY,
+  DEMO_PROFILE_KEY,
   DEMO_STORES_KEY,
+  parseProfile,
+  validateProfile,
   validateRecord,
   validateStore,
   assertStoreFree,
@@ -43,8 +48,15 @@ import Peca from "./screens/Peca";
 import EditarPeca from "./screens/EditarPeca";
 import Configuracoes from "./screens/Configuracoes";
 import Lojas from "./screens/Lojas";
-import Login, { BrandShell } from "./screens/Login";
-import { PhotoContext, cloudPhotos, demoPhotos, syncPhotos } from "./photos";
+import Login, { BrandShell, PENDING_ENJOEI_KEY } from "./screens/Login";
+import EnjoeiSyncDialog from "./EnjoeiSyncDialog";
+import {
+  type PhotoItem,
+  PhotoContext,
+  cloudPhotos,
+  demoPhotos,
+  syncPhotos,
+} from "./photos";
 const empty = (): Record => ({
   id: crypto.randomUUID(),
   name: "",
@@ -67,7 +79,8 @@ const tabLabel: { [t in Tab]: string } = {
 };
 type Sheet =
   | { type: "sale" | "receive"; record: Record }
-  | { type: "avulso"; record: Record; isNew: boolean };
+  | { type: "avulso"; record: Record; isNew: boolean }
+  | { type: "enjoei" };
 export default function App() {
   const [uid, setUid] = useState(""),
     [email, setEmail] = useState(""),
@@ -77,6 +90,8 @@ export default function App() {
     [demo, setDemo] = useState(false),
     [records, setRecords] = useState<Record[]>([]),
     [stores, setStores] = useState<Store[]>([]),
+    [enjoei, setEnjoei] = useState(""),
+    [profileLoaded, setProfileLoaded] = useState(false),
     [loaded, setLoaded] = useState({ records: false, stores: false }),
     [draft, setDraft] = useState<Record | null>(null),
     [error, setError] = useState(""),
@@ -99,7 +114,8 @@ export default function App() {
   const photoOwner = demo ? null : uid;
   const migrated = useRef(false);
   const openSheet = (next: Sheet) => {
-    original.current = records.find((x) => x.id === next.record.id);
+    if (next.type !== "enjoei")
+      original.current = records.find((x) => x.id === next.record.id);
     setError("");
     setSheet(next);
   };
@@ -119,9 +135,16 @@ export default function App() {
     setError("");
     setRecords([]);
     setStores([]);
+    setEnjoei("");
+    setProfileLoaded(false);
     setLoaded({ records: false, stores: false });
     migrated.current = false;
     if (demo) {
+      try {
+        setEnjoei(parseProfile(localStorage.getItem(DEMO_PROFILE_KEY)).enjoei);
+      } catch {
+        // Perfil inválido na demonstração: começa vazio.
+      }
       const read = () => {
         try {
           setRecords(parseRecords(localStorage.getItem(DEMO_KEY) || "[]"));
@@ -174,9 +197,18 @@ export default function App() {
       },
       fail,
     );
+    const stopProfile = watchProfile(
+      uid,
+      (p) => {
+        setEnjoei(p.enjoei);
+        setProfileLoaded(true);
+      },
+      fail,
+    );
     return () => {
       stopRecords();
       stopStores();
+      stopProfile();
     };
   }, [uid, demo]);
   // Uma vez por sessão: cria lojas a partir dos textos de origem e canal
@@ -217,6 +249,18 @@ export default function App() {
       }
     })();
   }, [loaded, loadFailed]);
+  // O @ informado ao criar a conta só pode ser gravado depois da liberação.
+  useEffect(() => {
+    if (demo || !uid || !profileLoaded) return;
+    let pending = "";
+    try {
+      pending = localStorage.getItem(PENDING_ENJOEI_KEY) || "";
+      localStorage.removeItem(PENDING_ENJOEI_KEY);
+    } catch {
+      return;
+    }
+    if (pending && !enjoei) void saveEnjoei(pending);
+  }, [profileLoaded]);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(""), 3000);
@@ -306,6 +350,36 @@ export default function App() {
     } finally {
       setBusy(false);
     }
+  }
+  async function saveEnjoei(handle: string): Promise<boolean> {
+    setError("");
+    try {
+      const next = { enjoei: handle };
+      validateProfile(next);
+      if (demo) localStorage.setItem(DEMO_PROFILE_KEY, JSON.stringify(next));
+      else {
+        if (!uid) throw Error("Entre na sua conta.");
+        await saveProfile(uid, next);
+      }
+      setEnjoei(handle);
+      setNotice(
+        handle ? "Perfil do Enjoei salvo." : "Perfil do Enjoei removido.",
+      );
+      return true;
+    } catch (err) {
+      setError(cloudMessage(err));
+      return false;
+    }
+  }
+  // Gravações em sequência da atualização pelo Enjoei: cada uma confere a
+  // versão que o painel leu.
+  function saveSynced(
+    r: Record,
+    previous: Record | undefined,
+    pending: PhotoItem[],
+  ) {
+    original.current = previous;
+    return savePiece(r, pending, []);
   }
   // Fotos novas sobem antes do registro; as retiradas saem depois.
   async function savePiece(
@@ -446,6 +520,7 @@ export default function App() {
           section={route.section}
           go={go}
           onReceive={(r) => openSheet({ type: "receive", record: r })}
+          onSync={() => openSheet({ type: "enjoei" })}
         />
       );
       break;
@@ -548,6 +623,9 @@ export default function App() {
           google={google}
           storeCount={stores.length}
           onStores={() => go({ name: "lojas" })}
+          enjoei={enjoei}
+          onSaveEnjoei={saveEnjoei}
+          saveError={error}
           loadFailed={loadFailed}
           onBack={backTo({ name: "resumo" })}
           onBackup={() => {
@@ -625,6 +703,19 @@ export default function App() {
             stores={stores}
             saveError={error}
             onSave={save}
+            onClose={() => setSheet(null)}
+          />
+        )}
+        {sheet?.type === "enjoei" && (
+          <EnjoeiSyncDialog
+            handle={enjoei}
+            records={records}
+            stores={stores}
+            owner={photoOwner}
+            saveError={error}
+            onSaveHandle={saveEnjoei}
+            onSaveStore={saveStore}
+            onSave={saveSynced}
             onClose={() => setSheet(null)}
           />
         )}

@@ -69,6 +69,7 @@ export default function EditarPeca({
     [problem, setProblem] = useState(""),
     [importing, setImporting] = useState(false),
     [imported, setImported] = useState(""),
+    [enjoeiId, setEnjoeiId] = useState(record.enjoeiId),
     [photos, setPhotos] = useState<PhotoItem[]>(
       (record.photos ?? []).map((path) => ({ path })),
     );
@@ -82,6 +83,7 @@ export default function EditarPeca({
   // Preenche o que veio do anúncio; o resto do formulário fica como está.
   const applyImport = (r: ImportResult) => {
     if (r.title) setName(r.title);
+    if (r.site.id === "enjoei") setEnjoeiId(r.id);
     if (r.price !== null) setListPrice(fieldValue(r.price));
     setPhotos((current) => [...current, ...r.photos].slice(0, MAX_PHOTOS));
     const store = stores.find((s) => matchesText(s.name, r.site.name));
@@ -150,6 +152,7 @@ export default function EditarPeca({
               saleChannel: sold ? placeName(soldAt, stores).slice(0, 200) : "",
               saleStoreId: sold ? soldAt.storeId : "",
               saleStoreOther: sold && !soldAt.storeId ? soldAt.other : "",
+              enjoeiId,
             };
             if (!next.date) throw Error("Informe a data da compra.");
             if (

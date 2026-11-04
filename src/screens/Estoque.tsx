@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Search } from "lucide-react";
+import { RefreshCw, Search } from "lucide-react";
 import {
   type Record,
   type Store,
@@ -24,12 +24,14 @@ export default function Estoque({
   section,
   go,
   onReceive,
+  onSync,
 }: {
   records: Record[];
   stores: Store[];
   section?: StockSection;
   go: (r: Route) => void;
   onReceive: (r: Record) => void;
+  onSync: () => void;
 }) {
   const [search, setSearch] = useState("");
   const now = today();
@@ -62,6 +64,14 @@ export default function Estoque({
         title="Estoque"
         description="Todas as peças que você comprou para revender, separadas pelo momento em que cada uma está."
       />
+      <button
+        type="button"
+        className="pill-button sync-button"
+        onClick={onSync}
+      >
+        <RefreshCw size={18} aria-hidden="true" />
+        Atualizar do Enjoei
+      </button>
       <nav className="counters" aria-label="Ir para a seção">
         <button type="button" onClick={() => jump("a-venda")}>
           <strong>{all.forSale.length}</strong>

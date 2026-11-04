@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { AtSign, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import {
   cloudReady,
   resetPassword,
@@ -9,6 +9,9 @@ import {
 } from "../cloud";
 import { emulated } from "../firebase";
 import { authMessage } from "../firebaseErrors";
+import { BAD_HANDLE, enjoeiHandle } from "../importar";
+// O @ do cadastro espera aqui até a conta ser liberada e poder gravar.
+export const PENDING_ENJOEI_KEY = "conta-mae-enjoei-pendente";
 // Logotipo do Google como pedem as regras de marca: o "G" nas cores oficiais.
 const GoogleLogo = () => (
   <svg
@@ -56,6 +59,7 @@ export default function Login({ onDemo }: { onDemo: () => void }) {
     [email, setEmail] = useState(""),
     [password, setPassword] = useState(""),
     [confirm, setConfirm] = useState(""),
+    [enjoei, setEnjoei] = useState(""),
     [show, setShow] = useState(false),
     [keep, setKeep] = useState(true),
     [busy, setBusy] = useState(false),
@@ -102,6 +106,16 @@ export default function Login({ onDemo }: { onDemo: () => void }) {
           if (creating && password !== confirm) {
             setError("As senhas não são iguais.");
             return;
+          }
+          const nick = creating && enjoei.trim() ? enjoeiHandle(enjoei) : "";
+          if (nick === null) {
+            setError(BAD_HANDLE);
+            return;
+          }
+          try {
+            if (nick) localStorage.setItem(PENDING_ENJOEI_KEY, nick);
+          } catch {
+            // Sem armazenamento local; o @ pode ser informado depois.
           }
           void run(() =>
             creating
@@ -160,6 +174,20 @@ export default function Login({ onDemo }: { onDemo: () => void }) {
                 required
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
+              />
+            </label>
+          )}
+          {creating && (
+            <label className="login-field">
+              <AtSign size={18} aria-hidden="true" />
+              <input
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                aria-label="Seu @ no Enjoei, opcional"
+                placeholder="Seu @ no Enjoei (opcional)"
+                value={enjoei}
+                onChange={(e) => setEnjoei(e.target.value)}
               />
             </label>
           )}

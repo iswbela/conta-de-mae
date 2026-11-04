@@ -1,4 +1,5 @@
 import {
+  type Profile,
   type Record,
   type Store,
   type StoreType,
@@ -10,7 +11,10 @@ import {
 export const DEMO_KEY = "conta-mae-demo";
 // Lojas da demonstração ficam numa chave própria, separada dos registros.
 export const DEMO_STORES_KEY = "conta-mae-demo-lojas";
+export const DEMO_PROFILE_KEY = "conta-mae-demo-perfil";
 const ID = /^[a-zA-Z0-9_-]{1,128}$/;
+const ENJOEI_ID = /^\d{1,20}$/;
+export const ENJOEI_HANDLE = /^[a-z0-9._-]{1,60}$/;
 const optionalText = (value: unknown, max: number) =>
   value === undefined || (typeof value === "string" && value.length <= max);
 const optionalId = (value: unknown) =>
@@ -89,6 +93,8 @@ export function validateRecord(value: unknown): asserts value is Record {
     amount(r.listPrice)
   ))
     throw Error("Preço anunciado inválido.");
+  if (!(r.enjoeiId === undefined || ENJOEI_ID.test(r.enjoeiId)))
+    throw Error("Anúncio do Enjoei inválido.");
   if (r.cost === null && !(r.kind === "piece" && r.historical))
     throw Error("Informe o custo ou valor.");
   if (r.sale === null) {
@@ -172,6 +178,21 @@ export function parseStores(raw: string): Store[] {
   }
   return result;
 }
+export function validateProfile(value: unknown): asserts value is Profile {
+  if (!value || typeof value !== "object") throw Error("Perfil inválido.");
+  const p = value as Profile;
+  if (
+    Object.keys(p).some((k) => k !== "enjoei") ||
+    typeof p.enjoei !== "string" ||
+    !(p.enjoei === "" || ENJOEI_HANDLE.test(p.enjoei))
+  )
+    throw Error("Perfil do Enjoei inválido.");
+}
+export const parseProfile = (raw: string | null): Profile => {
+  const p: unknown = raw ? JSON.parse(raw) : { enjoei: "" };
+  validateProfile(p);
+  return p;
+};
 // Nomes iguais sem contar acentos, maiúsculas e espaços são a mesma loja.
 export const sameName = (a: string, b: string) =>
   plain(a).replace(/\s+/g, " ").trim() === plain(b).replace(/\s+/g, " ").trim();

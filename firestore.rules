@@ -19,7 +19,7 @@ service cloud.firestore {
   // Espelha validateRecord em src/records.ts.
   function validRecord(r, id) {
    return r.keys().hasAll(['id','name','kind','cost','date','origin','notes','historical','reserved','sale','fees','saleDate','received'])
-    && r.keys().hasOnly(['id','name','kind','cost','date','origin','notes','historical','reserved','sale','fees','saleDate','received','saleChannel','purchaseStoreId','saleStoreId','saleStoreOther','listPrice','listingStoreIds','photos'])
+    && r.keys().hasOnly(['id','name','kind','cost','date','origin','notes','historical','reserved','sale','fees','saleDate','received','saleChannel','purchaseStoreId','saleStoreId','saleStoreOther','listPrice','listingStoreIds','photos','enjoeiId'])
     && r.id == id
     && r.name is string && r.name.size() > 0 && r.name.size() <= 120
     && r.kind in ['piece','expense','income']
@@ -34,6 +34,7 @@ service cloud.firestore {
     && (!('listPrice' in r) || r.listPrice == null || amount(r.listPrice))
     && (!('listingStoreIds' in r) || (r.listingStoreIds is list && r.listingStoreIds.size() <= 20))
     && (!('photos' in r) || (r.photos is list && r.photos.size() <= 4))
+    && (!('enjoeiId' in r) || (r.enjoeiId is string && r.enjoeiId.matches('^[0-9]{1,20}$')))
     && (r.sale == null
      ? r.received == '' && r.saleDate == '' && r.fees == 0
      : amount(r.sale) && r.kind == 'piece' && day(r.saleDate) && r.fees <= r.sale
@@ -56,6 +57,14 @@ service cloud.firestore {
   match /users/{uid}/stores/{id} {
    allow read, delete: if allowed(uid);
    allow create, update: if allowed(uid) && validStore(request.resource.data, id);
+  }
+  // Espelha validateProfile em src/records.ts. Só existe o documento "profile".
+  match /users/{uid}/settings/{id} {
+   allow read, delete: if allowed(uid);
+   allow create, update: if allowed(uid) && id == 'profile'
+    && request.resource.data.keys().hasOnly(['enjoei'])
+    && request.resource.data.enjoei is string
+    && request.resource.data.enjoei.matches('^([a-z0-9._-]{1,60})?$');
   }
  }
 }

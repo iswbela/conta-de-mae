@@ -7,6 +7,7 @@ export const importSites: ImportSite[] = [
 ];
 // O que o anúncio traz: título, preço em centavos e endereços das fotos.
 export type Imported = {
+  id: string;
   title: string;
   price: number | null;
   photos: string[];
@@ -32,9 +33,70 @@ export function enjoeiSlug(text: string) {
   const slug = url.pathname.match(/^\/p\/([a-z0-9-]*?-)?(\d+)\/?$/i);
   return slug ? (slug[1] ?? "") + slug[2] : null;
 }
-export const enjoeiId = (slug: string) => slug.split("-").pop()!;
 // Títulos do Enjoei vêm em minúsculas; só a primeira letra sobe.
 const firstUpper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const enjoeiId = (slug: string) => slug.split("-").pop()!;
+// Aceita "@nome", "nome" ou o endereço do perfil; devolve "nome" ou null.
+export function enjoeiHandle(text: string) {
+  const t = text.trim().toLowerCase();
+  const found =
+    t.match(/enjoei\.com\.br\/@([a-z0-9._-]+)\/?(?:[?#].*)?$/) ??
+    t.match(/^@?([a-z0-9._-]+)$/);
+  return found && found[1].length <= 60 ? found[1] : null;
+}
+export const BAD_HANDLE =
+  "Informe o seu @ no Enjoei, como @nome, ou o endereço do perfil.";
+// Anúncio ativo do perfil, como aparece na lista da loja.
+export type Listing = {
+  id: string;
+  slug: string;
+  title: string;
+  price: number | null;
+};
+const reais = (n: unknown) =>
+  typeof n === "number" && n > 0 ? Math.round(n * 100) : null;
+// Lê uma página da busca de produtos da loja (enjusearch).
+export function parseListings(data: unknown) {
+  const products = (
+    data as {
+      data?: {
+        seller?: {
+          search?: {
+            products?: {
+              edges?: {
+                cursor?: unknown;
+                node?: {
+                  id?: unknown;
+                  path?: unknown;
+                  title?: { name?: unknown };
+                  price?: { current?: unknown; original?: unknown };
+                };
+              }[];
+            };
+          };
+        };
+      };
+    } | null
+  )?.data?.seller?.search?.products;
+  if (!products || !Array.isArray(products.edges))
+    throw Error("O Enjoei respondeu num formato inesperado.");
+  const listings: Listing[] = [];
+  for (const { node } of products.edges) {
+    const id = String(node?.id ?? "");
+    if (!/^\d{1,20}$/.test(id)) continue;
+    const slug = typeof node?.path === "string" ? node.path : id;
+    const name = node?.title?.name;
+    listings.push({
+      id,
+      slug: /^[a-z0-9-]+$/i.test(slug) ? slug : id,
+      title:
+        typeof name === "string" ? firstUpper(name.trim()).slice(0, 120) : "",
+      price: reais(node?.price?.current) ?? reais(node?.price?.original),
+    });
+  }
+  const last = products.edges.at(-1)?.cursor;
+  return { listings, cursor: typeof last === "string" ? last : null };
+}
 // Lê a resposta de pages.enjoei.com.br/products/ID/v2.json.
 export function parseEnjoei(data: unknown, slug: string): Imported {
   const d = (data ?? {}) as {
@@ -46,9 +108,8 @@ export function parseEnjoei(data: unknown, slug: string): Imported {
   const title =
     typeof d.title === "string" ? firstUpper(d.title.trim()).slice(0, 120) : "";
   const price =
-    [d.fallback_pricing?.price?.sale, d.fallback_pricing?.price?.listed]
-      .map((n) => (typeof n === "number" && n > 0 ? Math.round(n * 100) : null))
-      .find((n) => n !== null) ?? null;
+    reais(d.fallback_pricing?.price?.sale) ??
+    reais(d.fallback_pricing?.price?.listed);
   const path =
     typeof d.canonical_url === "string"
       ? (d.canonical_url.match(/\/p\/([a-z0-9-]+)/i)?.[1] ?? slug)
@@ -60,7 +121,7 @@ export function parseEnjoei(data: unknown, slug: string): Imported {
     : [];
   if (!title && price === null && !photos.length)
     throw Error("O anúncio veio vazio. Confira o link.");
-  return { title, price, photos };
+  return { id: enjoeiId(slug), title, price, photos };
 }
 async function failure(response: Response) {
   const body = await response.json().catch(() => null);
@@ -85,4 +146,14 @@ export async function importPhoto(url: string) {
   const response = await fetch(`/api/importar?foto=${encodeURIComponent(url)}`);
   if (!response.ok) throw await failure(response);
   return response.blob();
+}
+// Anúncios ativos do perfil, lidos pelo servidor do app.
+export async function importProfile(handle: string) {
+  const response = await fetch(
+    `/api/importar?perfil=${encodeURIComponent(handle)}`,
+  ).catch(() => null);
+  if (!response)
+    throw Error("Sem conexão. Confira a internet e tente de novo.");
+  if (!response.ok) throw await failure(response);
+  return (await response.json()) as { listings: Listing[] };
 }

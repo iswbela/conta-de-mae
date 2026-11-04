@@ -1,5 +1,6 @@
-import { type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
+  AtSign,
   ChevronRight,
   Download,
   FileSpreadsheet,
@@ -8,6 +9,9 @@ import {
   Upload,
 } from "lucide-react";
 import { Section, SubHeader } from "../ui";
+import Dialog from "../Dialog";
+import { HandleField } from "../EnjoeiSyncDialog";
+import { BAD_HANDLE, enjoeiHandle } from "../importar";
 function ActionRow({
   icon,
   title,
@@ -44,6 +48,9 @@ export default function Configuracoes({
   google,
   storeCount,
   onStores,
+  enjoei,
+  onSaveEnjoei,
+  saveError,
   loadFailed,
   onBack,
   onBackup,
@@ -56,6 +63,9 @@ export default function Configuracoes({
   google: boolean;
   storeCount: number;
   onStores: () => void;
+  enjoei: string;
+  onSaveEnjoei: (handle: string) => Promise<boolean>;
+  saveError: string;
   loadFailed: boolean;
   onBack: () => void;
   onBackup: () => void;
@@ -63,6 +73,7 @@ export default function Configuracoes({
   onRestore: (file: File | undefined) => void;
   onSignOut: () => void;
 }) {
+  const [editing, setEditing] = useState(false);
   return (
     <>
       <SubHeader back="Resumo" onBack={onBack} />
@@ -91,8 +102,34 @@ export default function Configuracoes({
               </span>
               <ChevronRight size={18} aria-hidden="true" className="muted" />
             </button>
+            <button
+              type="button"
+              className="settings-row"
+              onClick={() => setEditing(true)}
+            >
+              <span className="settings-icon" aria-hidden="true">
+                <AtSign size={20} />
+              </span>
+              <span className="row-main">
+                <span className="row-title">Perfil no Enjoei</span>
+                <span className="row-sub">
+                  {enjoei
+                    ? "@" + enjoei + " · usado em “Atualizar do Enjoei”"
+                    : "Informe o seu @ para atualizar o estoque pelo Enjoei"}
+                </span>
+              </span>
+              <ChevronRight size={18} aria-hidden="true" className="muted" />
+            </button>
           </div>
         </Section>
+        {editing && (
+          <HandleDialog
+            value={enjoei}
+            saveError={saveError}
+            onSave={onSaveEnjoei}
+            onClose={() => setEditing(false)}
+          />
+        )}
         <Section
           id="sec-dados"
           title="Seus dados"
@@ -175,5 +212,59 @@ export default function Configuracoes({
         </Section>
       </main>
     </>
+  );
+}
+function HandleDialog({
+  value,
+  saveError,
+  onSave,
+  onClose,
+}: {
+  value: string;
+  saveError: string;
+  onSave: (handle: string) => Promise<boolean>;
+  onClose: () => void;
+}) {
+  const [typed, setTyped] = useState(value ? "@" + value : ""),
+    [problem, setProblem] = useState(""),
+    [busy, setBusy] = useState(false);
+  return (
+    <Dialog
+      title="Perfil no Enjoei"
+      description="Usado para comparar os seus anúncios ativos com o estoque."
+      onClose={onClose}
+      busy={busy}
+    >
+      <form
+        className="sheet-form"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setProblem("");
+          const nick = typed.trim() ? enjoeiHandle(typed) : "";
+          if (nick === null) return setProblem(BAD_HANDLE);
+          setBusy(true);
+          const ok = await onSave(nick);
+          setBusy(false);
+          if (ok) onClose();
+        }}
+      >
+        <fieldset className="group" disabled={busy}>
+          <HandleField value={typed} onChange={setTyped} />
+          {(problem || saveError) && (
+            <p className="alert" role="alert">
+              {problem || saveError}
+            </p>
+          )}
+          <div className="sheet-actions">
+            <button className="button primary">
+              {busy ? "Salvando…" : "Salvar"}
+            </button>
+            <button type="button" className="button ghost" onClick={onClose}>
+              Cancelar
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    </Dialog>
   );
 }
