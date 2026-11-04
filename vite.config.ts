@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { handleImport } from "./src/importarServidor.ts";
 // /api/importar em npm run dev e npm run preview. Na publicação, o mesmo
-// tratamento roda em functions/api/importar.ts.
+// tratamento roda em api/importar.ts, função da Vercel.
 const importMiddleware: Connect.NextHandleFunction = async (req, res) => {
   const response = await handleImport(
     new Request(

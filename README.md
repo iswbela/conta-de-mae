@@ -53,7 +53,7 @@ Cada conta acessa somente `users/UID/records`, `users/UID/stores` e, no Storage,
 
 ## Importação de anúncios
 
-O Enjoei não aceita chamadas diretas do navegador, então a leitura passa pelo endereço `/api/importar` do próprio app, tratado em `src/importarServidor.ts`. Ele só alcança `pages.enjoei.com.br` (dados públicos do anúncio e do perfil), `enjusearch.enjoei.com.br` (lista de anúncios ativos da loja, até 1.200) e `photos.enjoei.com.br` (fotos) e não recebe dados da conta. Em `npm run dev` e `npm run preview`, o Vite atende esse endereço. Na publicação em Cloudflare Pages, `functions/api/importar.ts` faz o mesmo papel; em outra hospedagem, é preciso ligar `handleImport` a uma função equivalente.
+O Enjoei não aceita chamadas diretas do navegador, então a leitura passa pelo endereço `/api/importar` do próprio app, tratado em `src/importarServidor.ts`. Ele só alcança `pages.enjoei.com.br` (dados públicos do anúncio e do perfil), `enjusearch.enjoei.com.br` (lista de anúncios ativos da loja, até 1.200) e `photos.enjoei.com.br` (fotos) e não recebe dados da conta. Em `npm run dev` e `npm run preview`, o Vite atende esse endereço. Na publicação na Vercel, `api/importar.ts` faz o mesmo papel; em outra hospedagem, é preciso ligar `handleImport` a uma função equivalente.
 
 ## Emuladores locais
 
