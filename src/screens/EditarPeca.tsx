@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   type Record,
+  type Store,
   cents,
   centsOrNull,
   fieldValue,
@@ -9,8 +10,11 @@ import {
   today,
 } from "../domain";
 import { MoneyField, Preview, Section } from "../ui";
+import { type Place, StoreField, placeName } from "../StoreDialogs";
 export default function EditarPeca({
   record,
+  stores,
+  onSaveStore,
   isNew,
   busy,
   error,
@@ -18,6 +22,8 @@ export default function EditarPeca({
   onCancel,
 }: {
   record: Record;
+  stores: Store[];
+  onSaveStore: (s: Store) => Promise<boolean>;
   isNew: boolean;
   busy: boolean;
   error: string;
@@ -28,13 +34,21 @@ export default function EditarPeca({
   const [name, setName] = useState(record.name),
     [notes, setNotes] = useState(record.notes),
     [cost, setCost] = useState(fieldValue(record.cost)),
-    [origin, setOrigin] = useState(record.origin),
+    [bought, setBought] = useState<Place>({
+      storeId: record.purchaseStoreId || "",
+      other: record.purchaseStoreId ? "" : record.origin,
+    }),
     [date, setDate] = useState(record.date),
     [historical, setHistorical] = useState(record.historical),
     [reserved, setReserved] = useState(record.reserved),
     [sale, setSale] = useState(fieldValue(record.sale)),
     [fees, setFees] = useState(fieldValue(record.fees)),
-    [channel, setChannel] = useState(record.saleChannel || ""),
+    [soldAt, setSoldAt] = useState<Place>({
+      storeId: record.saleStoreId || "",
+      other: record.saleStoreId
+        ? ""
+        : record.saleStoreOther || record.saleChannel || "",
+    }),
     [saleDate, setSaleDate] = useState(record.saleDate),
     [paid, setPaid] = useState(!!record.received),
     [received, setReceived] = useState(record.received || today()),
@@ -82,14 +96,17 @@ export default function EditarPeca({
               notes,
               cost: cost.trim() ? cents(cost.trim()) : null,
               date,
-              origin: origin.trim(),
+              origin: placeName(bought, stores).slice(0, 200),
+              purchaseStoreId: bought.storeId,
               historical,
               reserved: sold ? false : reserved,
               sale: sold && sale.trim() ? cents(sale.trim()) : null,
               fees: sold ? cents(fees.trim() || "0") : 0,
               saleDate: sold ? saleDate : "",
               received: sold && paid ? received : "",
-              saleChannel: sold ? channel.trim() : "",
+              saleChannel: sold ? placeName(soldAt, stores).slice(0, 200) : "",
+              saleStoreId: sold ? soldAt.storeId : "",
+              saleStoreOther: sold && !soldAt.storeId ? soldAt.other : "",
             };
             if (!next.date) throw Error("Informe a data da compra.");
             if (
@@ -158,14 +175,14 @@ export default function EditarPeca({
                     : "Some o frete da compra e os reparos, se houver."
                 }
               />
-              <label className="field">
-                Onde comprou
-                <input
-                  maxLength={200}
-                  value={origin}
-                  onChange={(e) => setOrigin(e.target.value)}
-                />
-              </label>
+              <StoreField
+                label="Onde comprou"
+                hint="Escolha entre as lojas cadastradas em Configurações."
+                place={bought}
+                stores={stores}
+                onChange={setBought}
+                onSaveStore={onSaveStore}
+              />
               <label className="field">
                 Data da compra
                 <input
@@ -230,14 +247,13 @@ export default function EditarPeca({
                     onChange={setFees}
                   />
                 </div>
-                <label className="field">
-                  Onde vendeu
-                  <input
-                    maxLength={200}
-                    value={channel}
-                    onChange={(e) => setChannel(e.target.value)}
-                  />
-                </label>
+                <StoreField
+                  label="Onde vendeu"
+                  place={soldAt}
+                  stores={stores}
+                  onChange={setSoldAt}
+                  onSaveStore={onSaveStore}
+                />
                 <label className="field">
                   Data da venda
                   <input

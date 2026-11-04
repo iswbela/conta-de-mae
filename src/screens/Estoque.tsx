@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import {
   type Record,
+  type Store,
   daysBetween,
   groupStock,
   matches,
   money,
   net,
+  salePlace,
   profit,
   shortDate,
   signed,
@@ -18,11 +20,13 @@ import { PieceRow, ScreenHeader, Section, Tag } from "../ui";
 import { ago, days, inStock } from "../text";
 export default function Estoque({
   records,
+  stores,
   section,
   go,
   onReceive,
 }: {
   records: Record[];
+  stores: Store[];
   section?: StockSection;
   go: (r: Route) => void;
   onReceive: (r: Record) => void;
@@ -133,8 +137,9 @@ export default function Estoque({
                 detail={
                   <>
                     <strong>{money(net(r))}</strong>
-                    {r.saleChannel ? " · " + r.saleChannel : ""} ·{" "}
-                    {ago(r.saleDate, now)}
+                    {salePlace(r, stores)
+                      ? " · " + salePlace(r, stores)
+                      : ""} · {ago(r.saleDate, now)}
                   </>
                 }
                 onOpen={() => open(r)}

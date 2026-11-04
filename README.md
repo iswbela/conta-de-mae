@@ -18,13 +18,14 @@ Node.js 22.12+ ou 24+. Instale com `npm install` e inicie com `npm run dev`.
 - Movimentações com gráfico mês a mês, divisão das saídas entre compras de peças e despesas avulsas, e histórico filtrável.
 - Detalhe da peça com situação em etapas, valores, desfazer venda e exclusão com confirmação.
 - Painéis próprios para registrar venda, confirmar recebimento e lançar despesas ou entradas avulsas.
-- Canal da venda separado da origem da compra.
+- Cadastro de lojas (brechós, bazares, feiras, sites, redes) em Configurações, escolhidas com busca em "Onde comprou" e "Onde vendeu", com opção de nome livre. Lojas em uso não podem ser excluídas.
+- Na primeira abertura após a atualização, os textos de origem e canal já registrados viram lojas vinculadas às peças; os textos continuam guardados.
 - Exportação CSV de peças (em Configurações) e de movimentações, com proteção contra fórmulas.
-- Cópia JSON completa; restauração validada e confirmada na demonstração.
+- Cópia JSON completa, com registros e lojas; restauração validada e confirmada na demonstração. Cópias antigas, sem lojas, continuam aceitas.
 - Painéis com foco contido, fechamento por Escape e retorno ao botão de origem.
 - Endereços próprios para cada tela, que funcionam com o botão voltar e ao recarregar.
 
-A demonstração grava somente na chave `conta-mae-demo` do navegador. Dados inválidos são preservados e bloqueiam novas gravações até uma restauração válida. Abas recebem atualizações locais e conflitos no mesmo registro são rejeitados. A restauração substitui os dados da demonstração; a interface apresenta a quantidade de registros antes da confirmação. Cópias contêm todos os dados: guarde-as em local privado.
+A demonstração grava somente nas chaves `conta-mae-demo` (registros) e `conta-mae-demo-lojas` (lojas) do navegador. Dados inválidos são preservados e bloqueiam novas gravações até uma restauração válida. Abas recebem atualizações locais e conflitos no mesmo registro são rejeitados. A restauração substitui os dados da demonstração; a interface apresenta a quantidade de registros antes da confirmação. Cópias contêm todos os dados: guarde-as em local privado.
 
 ## Regras financeiras
 
@@ -40,7 +41,7 @@ Valores são centavos inteiros. Compra gera saída uma vez; venda só gera entra
 6. Pelo console, criar `allowedUsers/UID`, com um campo qualquer para materializar o documento. A existência do documento autoriza; excluí-lo revoga acesso.
 7. Reiniciar o servidor após alterar o ambiente.
 
-Cada conta acessa somente `users/UID/records`. As regras validam cada campo do registro da mesma forma que o aplicativo. A lista de autorizados é administrada no console. Não colocar credenciais administrativas no frontend. Publicação e vínculo com GitHub ainda não realizados.
+Cada conta acessa somente `users/UID/records` e `users/UID/stores`. As regras validam cada campo do registro da mesma forma que o aplicativo. A lista de autorizados é administrada no console. Não colocar credenciais administrativas no frontend. Publicação e vínculo com GitHub ainda não realizados.
 
 ## Emuladores locais
 

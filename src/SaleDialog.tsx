@@ -2,18 +2,22 @@ import { useState } from "react";
 import Dialog from "./Dialog";
 import {
   type Record,
+  type Store,
   centsOrNull,
   money,
   net,
   profit,
+  salePlace,
   shortDate,
   signed,
   today,
 } from "./domain";
 import { createSale } from "./records";
 import { DateChoice, MoneyField, Preview, Thumb } from "./ui";
+import { type Place, StoreField, noPlace, placeName } from "./StoreDialogs";
 type Props = {
   record: Record;
+  stores: Store[];
   onClose: () => void;
   onSave: (r: Record) => Promise<boolean>;
   saveError?: string;
@@ -38,14 +42,16 @@ function useSubmit(onSave: Props["onSave"], onClose: () => void) {
 // Registrar venda: usa createSale, que valida e tira a reserva.
 export default function SaleDialog({
   record,
+  stores,
+  onSaveStore,
   onClose,
   onSave,
   saveError = "",
-}: Props) {
+}: Props & { onSaveStore: (s: Store) => Promise<boolean> }) {
   const { error, busy, submit } = useSubmit(onSave, onClose);
   const [price, setPrice] = useState(""),
     [fees, setFees] = useState("0"),
-    [channel, setChannel] = useState(record.saleChannel || ""),
+    [place, setPlace] = useState<Place>(noPlace),
     [date, setDate] = useState(today()),
     [paid, setPaid] = useState(false),
     [received, setReceived] = useState(today());
@@ -73,7 +79,9 @@ export default function SaleDialog({
               fees.trim(),
               date,
               paid ? received : "",
-              channel,
+              placeName(place, stores),
+              place.storeId,
+              place.other,
             ),
           );
         }}
@@ -103,14 +111,13 @@ export default function SaleDialog({
             onChange={setFees}
             hint="Comissão da plataforma ou outros descontos. Deixe 0 se não teve."
           />
-          <label className="field">
-            Onde vendeu
-            <input
-              maxLength={200}
-              value={channel}
-              onChange={(e) => setChannel(e.target.value)}
-            />
-          </label>
+          <StoreField
+            label="Onde vendeu"
+            place={place}
+            stores={stores}
+            onChange={setPlace}
+            onSaveStore={onSaveStore}
+          />
           <DateChoice legend="Quando vendeu" value={date} onChange={setDate} />
           <label className="check-card amber">
             <input
@@ -179,6 +186,7 @@ export default function SaleDialog({
 // Confirmar recebimento de uma venda que estava em "falta receber".
 export function ReceiveDialog({
   record,
+  stores,
   onClose,
   onSave,
   saveError = "",
@@ -206,7 +214,9 @@ export function ReceiveDialog({
             <strong>{record.name}</strong>
             <small>
               Vendida {shortDate(record.saleDate)}
-              {record.saleChannel ? " · " + record.saleChannel : ""}
+              {salePlace(record, stores)
+                ? " · " + salePlace(record, stores)
+                : ""}
             </small>
           </span>
         </div>

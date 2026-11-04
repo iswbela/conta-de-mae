@@ -1,5 +1,12 @@
 import { type ReactNode } from "react";
-import { Download, FileSpreadsheet, LogOut, Upload } from "lucide-react";
+import {
+  ChevronRight,
+  Download,
+  FileSpreadsheet,
+  LogOut,
+  Store,
+  Upload,
+} from "lucide-react";
 import { Section, SubHeader } from "../ui";
 function ActionRow({
   icon,
@@ -34,6 +41,8 @@ function ActionRow({
 export default function Configuracoes({
   demo,
   email,
+  storeCount,
+  onStores,
   loadFailed,
   onBack,
   onBackup,
@@ -43,6 +52,8 @@ export default function Configuracoes({
 }: {
   demo: boolean;
   email: string;
+  storeCount: number;
+  onStores: () => void;
   loadFailed: boolean;
   onBack: () => void;
   onBackup: () => void;
@@ -55,6 +66,31 @@ export default function Configuracoes({
       <SubHeader back="Resumo" onBack={onBack} />
       <main className="screen sub settings">
         <h1 className="page-title">Configurações</h1>
+        <Section
+          id="sec-cad"
+          title="Cadastros"
+          description="Listas que você monta uma vez e usa ao registrar peças e vendas."
+        >
+          <div className="card">
+            <button type="button" className="settings-row" onClick={onStores}>
+              <span className="settings-icon" aria-hidden="true">
+                <Store size={20} />
+              </span>
+              <span className="row-main">
+                <span className="row-title">Lojas</span>
+                <span className="row-sub">
+                  {storeCount === 0
+                    ? "Nenhuma cadastrada"
+                    : storeCount === 1
+                      ? "1 cadastrada"
+                      : `${storeCount} cadastradas`}{" "}
+                  · brechós, bazares, sites e redes
+                </span>
+              </span>
+              <ChevronRight size={18} aria-hidden="true" className="muted" />
+            </button>
+          </div>
+        </Section>
         <Section
           id="sec-dados"
           title="Seus dados"

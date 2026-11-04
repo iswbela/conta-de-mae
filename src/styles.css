@@ -1571,3 +1571,132 @@ fieldset.plain > legend {
   border-radius: 12px;
   padding: 12px 14px;
 }
+
+/* Lojas */
+.store-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--field);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  font-weight: 400;
+}
+.store-field > span {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+}
+.store-field small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.store-field svg {
+  flex: none;
+  color: var(--muted);
+}
+.search.strong {
+  min-height: 52px;
+  border: 2px solid var(--primary);
+  color: var(--primary);
+}
+.choice-groups {
+  display: grid;
+  gap: 16px;
+}
+.choice-group {
+  display: grid;
+  gap: 6px;
+}
+.choice-group h3 {
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+.choice {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 14px;
+  color: var(--text);
+  text-align: left;
+  border-bottom: 1px solid var(--divider);
+}
+.choice:last-child {
+  border-bottom: 0;
+}
+.choice .row-main {
+  gap: 1px;
+}
+.choice .row-title {
+  font-weight: 400;
+}
+.choice.on {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.choice.on .row-title {
+  font-weight: 700;
+  color: var(--text);
+}
+.choice.on .row-sub {
+  color: var(--text-2);
+}
+.choice.add {
+  color: var(--primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+.other-form {
+  display: flex;
+  gap: 8px;
+  padding: 0 14px 14px;
+  border-bottom: 1px solid var(--divider);
+}
+.list-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0 4px;
+  margin-bottom: -8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.list-head h2 {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+.screen.stores {
+  gap: 18px;
+}
+.store-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.store-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 68px;
+  padding: 0 6px 0 14px;
+  border-bottom: 1px solid var(--divider);
+}
+.store-list li:last-child {
+  border-bottom: 0;
+}
+.icon-button.plain {
+  background: transparent;
+}
+.icon-button.danger {
+  color: var(--danger);
+}

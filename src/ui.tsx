@@ -540,6 +540,7 @@ export function Confirm({
   danger = false,
   busy = false,
   error = "",
+  notice = false,
   onConfirm,
   onClose,
 }: {
@@ -549,6 +550,8 @@ export function Confirm({
   danger?: boolean;
   busy?: boolean;
   error?: string;
+  // Só um aviso: sem o botão Cancelar.
+  notice?: boolean;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -573,14 +576,16 @@ export function Confirm({
         >
           {busy ? "Salvando…" : confirm}
         </button>
-        <button
-          type="button"
-          className="button ghost"
-          disabled={busy}
-          onClick={onClose}
-        >
-          Cancelar
-        </button>
+        {!notice && (
+          <button
+            type="button"
+            className="button ghost"
+            disabled={busy}
+            onClick={onClose}
+          >
+            Cancelar
+          </button>
+        )}
       </div>
     </Dialog>
   );

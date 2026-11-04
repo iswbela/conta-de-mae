@@ -4,6 +4,7 @@ import {
   type Movement,
   type Period,
   type Record,
+  type Store,
   downloadCsv,
   expenseSplit,
   exportMovements,
@@ -16,6 +17,7 @@ import {
   movementLabel,
   movements,
   net,
+  salePlace,
   shortDate,
   summarize,
   today,
@@ -47,6 +49,7 @@ const overlaps = (month: string, period: Period) => {
 type Show = "all" | "in" | "out";
 export default function Movimentacoes({
   records,
+  stores,
   period,
   onPeriod,
   go,
@@ -54,6 +57,7 @@ export default function Movimentacoes({
   onOpenMovement,
 }: {
   records: Record[];
+  stores: Store[];
   period: PeriodChoice;
   onPeriod: (p: PeriodChoice) => void;
   go: (r: Route) => void;
@@ -237,8 +241,9 @@ export default function Movimentacoes({
                   <span className="row-title">{r.name}</span>
                   <span className="row-sub">
                     <strong>{money(net(r))}</strong>
-                    {r.saleChannel ? " · " + r.saleChannel : ""} ·{" "}
-                    {ago(r.saleDate, now)}
+                    {salePlace(r, stores)
+                      ? " · " + salePlace(r, stores)
+                      : ""} · {ago(r.saleDate, now)}
                   </span>
                 </button>
                 <button

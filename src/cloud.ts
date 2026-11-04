@@ -8,13 +8,15 @@ import {
 } from "firebase/auth";
 import {
   collection,
+  deleteDoc,
   doc,
   onSnapshot,
   runTransaction,
+  setDoc,
 } from "firebase/firestore";
 import { auth, db } from "./firebase";
-import { type Record } from "./domain";
-import { sameRecord, validateRecord } from "./records";
+import { type Record, type Store } from "./domain";
+import { sameRecord, validateRecord, validateStore } from "./records";
 import {
   ConflictError,
   ignoredAuthError,
@@ -87,4 +89,38 @@ export async function saveRecord(
     if (remove) t.delete(ref);
     else t.set(ref, next);
   });
+}
+const stores = (uid: string) => {
+  if (!db) throw Error("Firebase não configurado.");
+  return collection(db, "users", uid, "stores");
+};
+export function watchStores(
+  uid: string,
+  next: (stores: Store[]) => void,
+  fail: (err: unknown) => void,
+) {
+  return onSnapshot(
+    stores(uid),
+    (snapshot) => {
+      try {
+        next(
+          snapshot.docs.map((d) => {
+            const s = d.data();
+            validateStore(s);
+            if (s.id !== d.id) throw Error("Identificação divergente.");
+            return s;
+          }),
+        );
+      } catch (err) {
+        fail(err);
+      }
+    },
+    fail,
+  );
+}
+export async function saveStore(uid: string, store: Store, remove = false) {
+  validateStore(store);
+  const ref = doc(stores(uid), store.id);
+  if (remove) await deleteDoc(ref);
+  else await setDoc(ref, store);
 }

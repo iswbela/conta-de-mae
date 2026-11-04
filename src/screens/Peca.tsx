@@ -2,10 +2,13 @@ import { useState } from "react";
 import { Check, Clock, ImageIcon, Pencil } from "lucide-react";
 import {
   type Record,
+  type Store,
   daysBetween,
   fullDate,
   money,
   net,
+  purchasePlace,
+  salePlace,
   profit,
   shortDate,
   signed,
@@ -17,6 +20,7 @@ import { ago, days } from "../text";
 type Step = { label: string; detail: string; done: boolean; waiting?: boolean };
 export default function Peca({
   record,
+  stores,
   backLabel,
   onBack,
   onEdit,
@@ -28,6 +32,7 @@ export default function Peca({
   error,
 }: {
   record: Record;
+  stores: Store[];
   backLabel: string;
   onBack: () => void;
   onEdit: () => void;
@@ -157,8 +162,8 @@ export default function Peca({
                 <div>
                   <dt>
                     Taxas descontadas
-                    {r.saleChannel && (
-                      <small>descontos de {r.saleChannel}</small>
+                    {salePlace(r, stores) && (
+                      <small>descontos de {salePlace(r, stores)}</small>
                     )}
                   </dt>
                   <dd>− {money(r.fees)}</dd>
@@ -189,7 +194,7 @@ export default function Peca({
             <dl className="card inset facts">
               <div>
                 <dt className="muted">Onde vendeu</dt>
-                <dd>{r.saleChannel || "Não informado"}</dd>
+                <dd>{salePlace(r, stores) || "Não informado"}</dd>
               </div>
               <div>
                 <dt className="muted">Data da venda</dt>
@@ -210,7 +215,7 @@ export default function Peca({
           <dl className="card inset facts">
             <div>
               <dt className="muted">Onde comprou</dt>
-              <dd>{r.origin || "Não informado"}</dd>
+              <dd>{purchasePlace(r, stores) || "Não informado"}</dd>
             </div>
             <div>
               <dt className="muted">Data da compra</dt>
@@ -290,6 +295,8 @@ export default function Peca({
               saleDate: "",
               received: "",
               saleChannel: "",
+              saleStoreId: "",
+              saleStoreOther: "",
             });
             if (ok) setConfirm(null);
           }}

@@ -7,7 +7,8 @@ export type Route =
   | { name: "movimentacoes" }
   | { name: "peca"; id: string }
   | { name: "editar"; id?: string }
-  | { name: "configuracoes" };
+  | { name: "configuracoes" }
+  | { name: "lojas" };
 export const tabs: Tab[] = ["resumo", "estoque", "movimentacoes"];
 const sections: StockSection[] = ["a-venda", "a-receber", "vendidas"];
 // Rotas ficam no fragmento do endereço para sobreviver a recarregamentos
@@ -22,6 +23,7 @@ export function parseRoute(hash: string): Route {
         : { name };
     case "movimentacoes":
     case "configuracoes":
+    case "lojas":
       return { name };
     case "peca":
       return id ? { name, id } : { name: "estoque" };

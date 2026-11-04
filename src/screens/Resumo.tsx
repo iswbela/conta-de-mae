@@ -3,6 +3,7 @@ import { ChevronRight, Clock, Settings } from "lucide-react";
 import {
   type Movement,
   type Record,
+  type Store,
   daysBetween,
   groupStock,
   inPeriod,
@@ -10,6 +11,7 @@ import {
   movementLabel,
   movements,
   net,
+  salePlace,
   shortDate,
   stale,
   summarize,
@@ -28,6 +30,7 @@ const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
 export default function Resumo({
   records,
+  stores,
   period,
   onPeriod,
   go,
@@ -35,6 +38,7 @@ export default function Resumo({
   banner,
 }: {
   records: Record[];
+  stores: Store[];
   period: PeriodChoice;
   onPeriod: (p: PeriodChoice) => void;
   go: (r: Route) => void;
@@ -133,7 +137,7 @@ export default function Resumo({
                 title={r.name}
                 detail={
                   shortDate(r.saleDate) +
-                  (r.saleChannel ? " · " + r.saleChannel : "")
+                  (salePlace(r, stores) ? " · " + salePlace(r, stores) : "")
                 }
                 end={
                   <>

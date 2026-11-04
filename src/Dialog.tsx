@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 // Painel inferior sobre <dialog>: foco contido, Escape fecha e o foco volta
-// ao botão que abriu o painel.
+// ao botão que abriu o painel. Fica no fim do <body>, para que um painel
+// aberto de dentro de um formulário não crie formulários aninhados.
 export default function Dialog({
   title,
   description,
@@ -36,14 +38,16 @@ export default function Dialog({
       focus?.focus();
     };
   }, []);
-  return (
+  return createPortal(
     <dialog
       ref={ref}
       className="sheet"
       tabIndex={-1}
       aria-labelledby={id}
       onCancel={(e) => {
+        // Escape fecha só o painel de cima, não quem o abriu.
         e.preventDefault();
+        e.stopPropagation();
         if (!busy) onClose();
       }}
       onClick={(e) => {
@@ -70,6 +74,7 @@ export default function Dialog({
         </div>
         {children}
       </div>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }

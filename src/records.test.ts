@@ -27,7 +27,7 @@ const piece: Record = {
 };
 describe("integridade dos registros", () => {
   it("restaura uma cópia completa", () =>
-    expect(readBackup(backup([piece]))).toEqual([piece]));
+    expect(readBackup(backup([piece])).records).toEqual([piece]));
   it("rejeita identificações duplicadas", () =>
     expect(() => parseRecords(JSON.stringify([piece, piece]))).toThrow());
   it("rejeita dados incompletos", () =>
@@ -100,5 +100,115 @@ describe("comparação de registros", () => {
     expect(sameRecord({ ...piece, cost: 1 }, piece)).toBe(false);
     expect(sameRecord(undefined, piece)).toBe(false);
     expect(sameRecord(undefined, undefined)).toBe(true);
+  });
+});
+import {
+  validateStore,
+  assertStoreFree,
+  checkStoreName,
+  migrateStores,
+  migratedStoreId,
+} from "./records";
+import { type Store, salePlace, purchasePlace } from "./domain";
+const store: Store = { id: "s-1", name: "Enjoei", type: "site", notes: "" };
+describe("lojas", () => {
+  it("valida nome, tipo e observações", () => {
+    expect(() => validateStore(store)).not.toThrow();
+    expect(() => validateStore({ ...store, name: " " })).toThrow();
+    expect(() => validateStore({ ...store, name: "x".repeat(81) })).toThrow();
+    expect(() => validateStore({ ...store, type: "loja" })).toThrow();
+    expect(() => validateStore({ ...store, notes: "x".repeat(501) })).toThrow();
+    expect(() => validateStore({ ...store, extra: 1 })).toThrow();
+  });
+  it("não aceita nome repetido, mesmo com acento ou maiúscula", () => {
+    expect(() =>
+      checkStoreName({ ...store, id: "s-2", name: " enjoéi " }, [store]),
+    ).toThrow();
+    expect(() => checkStoreName(store, [store])).not.toThrow();
+  });
+  it("bloqueia a exclusão de loja em uso", () => {
+    expect(() =>
+      assertStoreFree(store, [{ ...piece, purchaseStoreId: "s-1" }]),
+    ).toThrow();
+    expect(() =>
+      assertStoreFree(store, [
+        { ...piece, sale: 100, saleDate: "2026-11-03", saleStoreId: "s-1" },
+      ]),
+    ).toThrow();
+    expect(() => assertStoreFree(store, [piece])).not.toThrow();
+  });
+  it("rejeita vínculo de loja inválido no registro", () =>
+    expect(() =>
+      validateRecord({ ...piece, purchaseStoreId: "a/b" }),
+    ).toThrow());
+  it("guarda as lojas na cópia e lê cópias antigas", () => {
+    const linked = { ...piece, purchaseStoreId: "s-1" };
+    expect(readBackup(backup([linked], [store]))).toEqual({
+      records: [linked],
+      stores: [store],
+    });
+    const old = JSON.stringify({
+      app: "conta-de-mae",
+      version: 1,
+      records: [piece],
+    });
+    expect(readBackup(old)).toEqual({ records: [piece], stores: [] });
+  });
+  it("rejeita cópia com loja inválida", () =>
+    expect(() =>
+      readBackup(backup([piece], [{ ...store, type: "x" as never }])),
+    ).toThrow());
+});
+describe("migração para lojas", () => {
+  const sold = createSale(piece, "70", "7", "2026-11-03", "", "Enjoei");
+  const legacy = { ...sold, saleStoreId: undefined, saleStoreOther: undefined };
+  it("cria uma loja por texto e vincula as peças", () => {
+    const result = migrateStores(
+      [legacy, { ...piece, id: "test-2", origin: "loja " }],
+      [],
+    );
+    expect(result.stores.map((s) => s.name)).toEqual(["Loja", "Enjoei"]);
+    expect(result.records[0]).toMatchObject({
+      purchaseStoreId: migratedStoreId("Loja"),
+      saleStoreId: migratedStoreId("Enjoei"),
+    });
+    expect(result.records[1].purchaseStoreId).toBe(migratedStoreId("Loja"));
+  });
+  it("reaproveita loja cadastrada com o mesmo nome", () => {
+    const result = migrateStores([legacy], [store]);
+    expect(result.stores.map((s) => s.name)).toEqual(["Loja"]);
+    expect(result.records[0].saleStoreId).toBe("s-1");
+  });
+  it("respeita o nome livre escolhido em Outro", () =>
+    expect(
+      migrateStores(
+        [
+          {
+            ...sold,
+            purchaseStoreId: "",
+            saleStoreId: "",
+            saleStoreOther: "Feira",
+          },
+        ],
+        [],
+      ),
+    ).toEqual({ stores: [], records: [] }));
+  it("não mexe no que já tem vínculo nem em lançamentos avulsos", () =>
+    expect(
+      migrateStores(
+        [
+          { ...piece, purchaseStoreId: "s-1" },
+          { ...piece, id: "x", kind: "expense", origin: "Correios" },
+        ],
+        [store],
+      ),
+    ).toEqual({ stores: [], records: [] }));
+  it("mostra o nome atual da loja ou o texto antigo", () => {
+    const renamed = [{ ...store, name: "Enjoei Brasil" }];
+    expect(salePlace({ ...sold, saleStoreId: "s-1" }, renamed)).toBe(
+      "Enjoei Brasil",
+    );
+    expect(salePlace(legacy, [])).toBe("Enjoei");
+    expect(purchasePlace(piece, [])).toBe("Loja");
   });
 });

@@ -6,12 +6,15 @@ import {
   signOutUser,
   watchRecords,
   saveRecord,
+  watchStores,
+  saveStore as saveCloudStore,
 } from "./cloud";
 import { emulated } from "./firebase";
 import { accessDenied, authMessage, cloudMessage } from "./firebaseErrors";
 import {
   type Movement,
   type Record,
+  type Store,
   exportPieces,
   downloadCsv,
   presetPeriod,
@@ -22,8 +25,13 @@ import SaleDialog, { ReceiveDialog } from "./SaleDialog";
 import AvulsoDialog from "./AvulsoDialog";
 import {
   DEMO_KEY,
+  DEMO_STORES_KEY,
   validateRecord,
+  validateStore,
+  assertStoreFree,
+  migrateStores,
   parseRecords,
+  parseStores,
   changeRecords,
   backup,
   readBackup,
@@ -36,6 +44,7 @@ import Movimentacoes from "./screens/Movimentacoes";
 import Peca from "./screens/Peca";
 import EditarPeca from "./screens/EditarPeca";
 import Configuracoes from "./screens/Configuracoes";
+import Lojas from "./screens/Lojas";
 const empty = (): Record => ({
   id: crypto.randomUUID(),
   name: "",
@@ -66,6 +75,8 @@ export default function App() {
     [denied, setDenied] = useState(false),
     [demo, setDemo] = useState(false),
     [records, setRecords] = useState<Record[]>([]),
+    [stores, setStores] = useState<Store[]>([]),
+    [loaded, setLoaded] = useState({ records: false, stores: false }),
     [draft, setDraft] = useState<Record | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
@@ -75,11 +86,15 @@ export default function App() {
     })),
     [notice, setNotice] = useState(""),
     [sheet, setSheet] = useState<Sheet | null>(null),
-    [restore, setRestore] = useState<Record[] | null>(null),
+    [restore, setRestore] = useState<{
+      records: Record[];
+      stores: Store[];
+    } | null>(null),
     [loadFailed, setLoadFailed] = useState(false),
     [lastTab, setLastTab] = useState<Tab>("estoque");
   const { route, go, back } = useRoute();
   const original = useRef<Record | undefined>(undefined);
+  const migrated = useRef(false);
   const openSheet = (next: Sheet) => {
     original.current = records.find((x) => x.id === next.record.id);
     setError("");
@@ -99,10 +114,15 @@ export default function App() {
     setDenied(false);
     setError("");
     setRecords([]);
+    setStores([]);
+    setLoaded({ records: false, stores: false });
+    migrated.current = false;
     if (demo) {
       const read = () => {
         try {
           setRecords(parseRecords(localStorage.getItem(DEMO_KEY) || "[]"));
+          setStores(parseStores(localStorage.getItem(DEMO_STORES_KEY) || "[]"));
+          setLoaded({ records: true, stores: true });
           setLoadFailed(false);
         } catch {
           setLoadFailed(true);
@@ -113,32 +133,86 @@ export default function App() {
       };
       read();
       const sync = (e: StorageEvent) => {
-        if (e.key === DEMO_KEY) read();
+        if (e.key === DEMO_KEY || e.key === DEMO_STORES_KEY) read();
       };
       window.addEventListener("storage", sync);
       return () => window.removeEventListener("storage", sync);
     }
-    if (uid && cloudReady)
-      return watchRecords(
-        uid,
-        (loaded) => {
-          setRecords(loaded);
-          setLoadFailed(false);
-          setError("");
-        },
-        (err) => {
-          setRecords([]);
-          setLoadFailed(true);
-          if (accessDenied(err)) setDenied(true);
-          else
-            setError(
-              err instanceof Error && !("code" in err)
-                ? "Há registros inválidos. Não foi possível carregar as contas."
-                : cloudMessage(err),
-            );
-        },
-      );
+    if (!uid || !cloudReady) return;
+    const fail = (err: unknown) => {
+      setLoadFailed(true);
+      if (accessDenied(err)) setDenied(true);
+      else
+        setError(
+          err instanceof Error && !("code" in err)
+            ? "Há registros inválidos. Não foi possível carregar as contas."
+            : cloudMessage(err),
+        );
+    };
+    const stopRecords = watchRecords(
+      uid,
+      (next) => {
+        setRecords(next);
+        setLoaded((l) => ({ ...l, records: true }));
+        setLoadFailed(false);
+        setError("");
+      },
+      (err) => {
+        setRecords([]);
+        fail(err);
+      },
+    );
+    const stopStores = watchStores(
+      uid,
+      (next) => {
+        setStores(next);
+        setLoaded((l) => ({ ...l, stores: true }));
+      },
+      fail,
+    );
+    return () => {
+      stopRecords();
+      stopStores();
+    };
   }, [uid, demo]);
+  // Uma vez por sessão: cria lojas a partir dos textos de origem e canal
+  // que ainda não têm vínculo. Os textos continuam guardados.
+  useEffect(() => {
+    if (!loaded.records || !loaded.stores || loadFailed || migrated.current)
+      return;
+    migrated.current = true;
+    const change = migrateStores(records, stores);
+    if (!change.stores.length && !change.records.length) return;
+    void (async () => {
+      try {
+        if (demo) {
+          const changed = new Map(change.records.map((r) => [r.id, r]));
+          const nextRecords = records.map((r) => changed.get(r.id) ?? r);
+          const nextStores = [...stores, ...change.stores];
+          localStorage.setItem(DEMO_STORES_KEY, JSON.stringify(nextStores));
+          localStorage.setItem(DEMO_KEY, JSON.stringify(nextRecords));
+          setStores(nextStores);
+          setRecords(nextRecords);
+        } else {
+          for (const store of change.stores) await saveCloudStore(uid, store);
+          for (const r of change.records)
+            await saveRecord(
+              uid,
+              r,
+              records.find((x) => x.id === r.id),
+            );
+        }
+        if (change.stores.length)
+          setNotice(
+            change.stores.length === 1
+              ? "1 loja criada a partir dos seus registros."
+              : `${change.stores.length} lojas criadas a partir dos seus registros.`,
+          );
+      } catch (err) {
+        setError(cloudMessage(err));
+      }
+    })();
+  }, [loaded, loadFailed]);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(""), 3000);
@@ -194,6 +268,41 @@ export default function App() {
       setBusy(false);
     }
   }
+  async function saveStore(store: Store, remove = false): Promise<boolean> {
+    if (loadFailed) {
+      setError(
+        "Os registros não foram carregados. Restaure uma cópia válida antes de continuar.",
+      );
+      return false;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      validateStore(store);
+      if (remove) assertStoreFree(store, records);
+      if (demo) {
+        const current = parseStores(
+          localStorage.getItem(DEMO_STORES_KEY) || "[]",
+        );
+        const next = [
+          ...current.filter((s) => s.id !== store.id),
+          ...(remove ? [] : [store]),
+        ];
+        localStorage.setItem(DEMO_STORES_KEY, JSON.stringify(next));
+        setStores(next);
+      } else {
+        if (!uid) throw Error("Entre na sua conta.");
+        await saveCloudStore(uid, store, remove);
+      }
+      setNotice(remove ? "Loja excluída." : "Loja salva.");
+      return true;
+    } catch (err) {
+      setError(cloudMessage(err));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
   async function chooseBackup(file: File | undefined) {
     if (!file) return;
     try {
@@ -213,6 +322,7 @@ export default function App() {
   const leave = () => {
     setDemo(false);
     setRecords([]);
+    setStores([]);
     setSheet(null);
     setError("");
     setNotice("");
@@ -315,6 +425,7 @@ export default function App() {
       screen = (
         <Resumo
           records={records}
+          stores={stores}
           period={period}
           onPeriod={setPeriod}
           go={go}
@@ -332,6 +443,7 @@ export default function App() {
       screen = (
         <Estoque
           records={records}
+          stores={stores}
           section={route.section}
           go={go}
           onReceive={(r) => openSheet({ type: "receive", record: r })}
@@ -342,6 +454,7 @@ export default function App() {
       screen = (
         <Movimentacoes
           records={records}
+          stores={stores}
           period={period}
           onPeriod={setPeriod}
           go={go}
@@ -355,6 +468,7 @@ export default function App() {
         <Peca
           key={"peca-" + piece.id}
           record={piece}
+          stores={stores}
           backLabel={tabLabel[lastTab]}
           onBack={backTo({ name: lastTab })}
           onEdit={() => go({ name: "editar", id: piece.id })}
@@ -377,6 +491,8 @@ export default function App() {
         <EditarPeca
           key={"editar-" + draft.id}
           record={draft}
+          stores={stores}
+          onSaveStore={saveStore}
           isNew={!route.id}
           busy={busy}
           error={error}
@@ -393,16 +509,32 @@ export default function App() {
         <Missing onBack={() => go({ name: "estoque" }, true)} />
       );
       break;
+    case "lojas":
+      screen = (
+        <Lojas
+          stores={stores}
+          records={records}
+          onBack={backTo({ name: "configuracoes" })}
+          onSave={saveStore}
+          busy={busy}
+          error={error}
+        />
+      );
+      break;
     case "configuracoes":
       screen = (
         <Configuracoes
           demo={demo}
           email={email}
+          storeCount={stores.length}
+          onStores={() => go({ name: "lojas" })}
           loadFailed={loadFailed}
           onBack={backTo({ name: "resumo" })}
           onBackup={() => {
             const url = URL.createObjectURL(
-              new Blob([backup(records)], { type: "application/json" }),
+              new Blob([backup(records, stores)], {
+                type: "application/json",
+              }),
             );
             const a = document.createElement("a");
             a.href = url;
@@ -458,6 +590,8 @@ export default function App() {
         <SaleDialog
           key={sheet.type + "-" + sheet.record.id}
           record={sheet.record}
+          stores={stores}
+          onSaveStore={saveStore}
           saveError={error}
           onSave={save}
           onClose={() => setSheet(null)}
@@ -467,6 +601,7 @@ export default function App() {
         <ReceiveDialog
           key={sheet.type + "-" + sheet.record.id}
           record={sheet.record}
+          stores={stores}
           saveError={error}
           onSave={save}
           onClose={() => setSheet(null)}
@@ -486,7 +621,7 @@ export default function App() {
       {restore && (
         <Dialog
           title="Restaurar demonstração?"
-          description={`A cópia contém ${restore.length} registros. Os ${records.length} registros locais atuais serão substituídos. Baixe uma cópia antes de continuar.`}
+          description={`A cópia contém ${restore.records.length} registros e ${restore.stores.length} lojas. Os ${records.length} registros e ${stores.length} lojas locais atuais serão substituídos. Baixe uma cópia antes de continuar.`}
           onClose={() => setRestore(null)}
         >
           <p className="footnote">
@@ -497,8 +632,18 @@ export default function App() {
               className="button primary"
               onClick={() => {
                 try {
-                  localStorage.setItem(DEMO_KEY, JSON.stringify(restore));
-                  setRecords(restore);
+                  localStorage.setItem(
+                    DEMO_KEY,
+                    JSON.stringify(restore.records),
+                  );
+                  localStorage.setItem(
+                    DEMO_STORES_KEY,
+                    JSON.stringify(restore.stores),
+                  );
+                  setRecords(restore.records);
+                  setStores(restore.stores);
+                  migrated.current = false;
+                  setLoaded({ records: true, stores: true });
                   setLoadFailed(false);
                   setRestore(null);
                   setError("");

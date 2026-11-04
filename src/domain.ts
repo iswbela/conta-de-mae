@@ -12,8 +12,43 @@ export type Record = {
   fees: number;
   saleDate: string;
   received: string;
+  // origin e saleChannel guardam o nome em texto, por compatibilidade.
   saleChannel?: string;
+  purchaseStoreId?: string;
+  saleStoreId?: string;
+  // Nome livre escolhido em "Outro", só para esta venda.
+  saleStoreOther?: string;
 };
+export type StoreType =
+  "brecho" | "bazar" | "feira" | "site" | "rede" | "fisica" | "outro";
+export type Store = {
+  id: string;
+  name: string;
+  type: StoreType;
+  notes: string;
+};
+export const storeTypes: { [t in StoreType]: string } = {
+  brecho: "Brechó",
+  bazar: "Bazar",
+  feira: "Feira",
+  site: "Site ou app",
+  rede: "Rede social",
+  fisica: "Loja física",
+  outro: "Outro",
+};
+// Nome atual da loja vinculada; sem vínculo, o texto guardado no registro.
+export const purchasePlace = (r: Record, stores: Store[]) =>
+  stores.find((s) => s.id === r.purchaseStoreId)?.name || r.origin;
+export const salePlace = (r: Record, stores: Store[]) =>
+  stores.find((s) => s.id === r.saleStoreId)?.name ||
+  r.saleStoreOther ||
+  r.saleChannel ||
+  "";
+// Em quantas peças a loja aparece, para mostrar o uso e impedir exclusão.
+export const storeUse = (store: Store, records: Record[]) =>
+  records.filter(
+    (r) => r.purchaseStoreId === store.id || r.saleStoreId === store.id,
+  ).length;
 const brl = new Intl.NumberFormat("pt-BR", {
   style: "currency",
   currency: "BRL",
@@ -204,11 +239,16 @@ export function groupStock(records: Record[]) {
       .sort((a, b) => b.received.localeCompare(a.received)),
   };
 }
-const plain = (s: string) =>
+export const plain = (s: string) =>
   s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-// Busca sem acentos no nome, na origem e nas observações.
+export const matchesText = (text: string, query: string) =>
+  plain(text).includes(plain(query));
+// Busca sem acentos no nome, na origem, no canal e nas observações.
 export const matches = (r: Record, query: string) =>
-  plain(r.name + " " + r.origin + " " + r.notes).includes(plain(query));
+  matchesText(
+    [r.name, r.origin, r.saleChannel || "", r.notes].join(" "),
+    query,
+  );
 export const status = (r: Record) =>
   r.sale !== null ? "Vendida" : r.reserved ? "Reservada" : "Disponível";
 export function summarize(records: Record[], period: Period) {

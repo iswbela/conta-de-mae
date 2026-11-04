@@ -13,10 +13,13 @@ service cloud.firestore {
   function text(v, max) {
    return v is string && v.size() <= max;
   }
+  function storeRef(r, field) {
+   return !(field in r) || r[field] == '' || (r[field] is string && r[field].matches('^[a-zA-Z0-9_-]{1,128}$'));
+  }
   // Espelha validateRecord em src/records.ts.
   function validRecord(r, id) {
    return r.keys().hasAll(['id','name','kind','cost','date','origin','notes','historical','reserved','sale','fees','saleDate','received'])
-    && r.keys().hasOnly(['id','name','kind','cost','date','origin','notes','historical','reserved','sale','fees','saleDate','received','saleChannel'])
+    && r.keys().hasOnly(['id','name','kind','cost','date','origin','notes','historical','reserved','sale','fees','saleDate','received','saleChannel','purchaseStoreId','saleStoreId','saleStoreOther'])
     && r.id == id
     && r.name is string && r.name.size() > 0 && r.name.size() <= 120
     && r.kind in ['piece','expense','income']
@@ -26,6 +29,8 @@ service cloud.firestore {
     && (r.cost == null ? r.kind == 'piece' && r.historical : amount(r.cost))
     && amount(r.fees)
     && (!('saleChannel' in r) || text(r.saleChannel, 200))
+    && storeRef(r, 'purchaseStoreId') && storeRef(r, 'saleStoreId')
+    && (!('saleStoreOther' in r) || text(r.saleStoreOther, 200))
     && (r.sale == null
      ? r.received == '' && r.saleDate == '' && r.fees == 0
      : amount(r.sale) && r.kind == 'piece' && day(r.saleDate) && r.fees <= r.sale
@@ -35,6 +40,19 @@ service cloud.firestore {
   match /users/{uid}/records/{id} {
    allow read, delete: if allowed(uid);
    allow create, update: if allowed(uid) && validRecord(request.resource.data, id);
+  }
+  // Espelha validateStore em src/records.ts.
+  function validStore(s, id) {
+   return s.keys().hasAll(['id','name','type','notes'])
+    && s.keys().hasOnly(['id','name','type','notes'])
+    && s.id == id
+    && s.name is string && s.name.size() > 0 && s.name.size() <= 80
+    && s.type in ['brecho','bazar','feira','site','rede','fisica','outro']
+    && text(s.notes, 500);
+  }
+  match /users/{uid}/stores/{id} {
+   allow read, delete: if allowed(uid);
+   allow create, update: if allowed(uid) && validStore(request.resource.data, id);
   }
  }
 }

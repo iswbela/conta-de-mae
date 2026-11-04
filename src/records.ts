@@ -1,5 +1,22 @@
-import { type Record, cents } from "./domain";
+import {
+  type Record,
+  type Store,
+  type StoreType,
+  cents,
+  plain,
+  storeTypes,
+  storeUse,
+} from "./domain";
 export const DEMO_KEY = "conta-mae-demo";
+// Lojas da demonstração ficam numa chave própria, separada dos registros.
+export const DEMO_STORES_KEY = "conta-mae-demo-lojas";
+const ID = /^[a-zA-Z0-9_-]{1,128}$/;
+const optionalText = (value: unknown, max: number) =>
+  value === undefined || (typeof value === "string" && value.length <= max);
+const optionalId = (value: unknown) =>
+  value === undefined ||
+  value === "" ||
+  (typeof value === "string" && ID.test(value));
 const amount = (value: unknown) =>
   Number.isSafeInteger(value) &&
   Number(value) >= 0 &&
@@ -17,7 +34,7 @@ export function validateRecord(value: unknown): asserts value is Record {
   const r = value as Record;
   if (
     typeof r.id !== "string" ||
-    !/^[a-zA-Z0-9_-]{1,128}$/.test(r.id) ||
+    !ID.test(r.id) ||
     typeof r.name !== "string" ||
     !r.name.trim() ||
     r.name.length > 120
@@ -45,6 +62,12 @@ export function validateRecord(value: unknown): asserts value is Record {
     (typeof r.saleChannel !== "string" || r.saleChannel.length > 200)
   )
     throw Error("Canal da venda inválido.");
+  if (
+    !optionalId(r.purchaseStoreId) ||
+    !optionalId(r.saleStoreId) ||
+    !optionalText(r.saleStoreOther, 200)
+  )
+    throw Error("Loja inválida.");
   if (r.cost === null && !(r.kind === "piece" && r.historical))
     throw Error("Informe o custo ou valor.");
   if (r.sale === null) {
@@ -102,25 +125,137 @@ export function changeRecords(
     ...(remove ? [] : [next]),
   ];
 }
-export function backup(records: Record[]) {
+export function validateStore(value: unknown): asserts value is Store {
+  if (!value || typeof value !== "object") throw Error("Loja inválida.");
+  const s = value as Store;
+  if (typeof s.id !== "string" || !ID.test(s.id))
+    throw Error("Identificação da loja inválida.");
+  if (typeof s.name !== "string" || !s.name.trim() || s.name.length > 80)
+    throw Error("Informe o nome da loja, com até 80 letras.");
+  if (!Object.keys(storeTypes).includes(s.type))
+    throw Error("Escolha o tipo da loja.");
+  if (typeof s.notes !== "string" || s.notes.length > 500)
+    throw Error("As observações da loja passam de 500 letras.");
+  if (Object.keys(s).some((k) => !["id", "name", "type", "notes"].includes(k)))
+    throw Error("Loja com campos desconhecidos.");
+}
+export function parseStores(raw: string): Store[] {
+  const result: unknown = JSON.parse(raw);
+  if (!Array.isArray(result) || result.length > 1000)
+    throw Error("Arquivo de lojas inválido.");
+  const ids = new Set<string>();
+  for (const item of result) {
+    validateStore(item);
+    if (ids.has(item.id)) throw Error("Identificação duplicada.");
+    ids.add(item.id);
+  }
+  return result;
+}
+// Nomes iguais sem contar acentos, maiúsculas e espaços são a mesma loja.
+export const sameName = (a: string, b: string) =>
+  plain(a).replace(/\s+/g, " ").trim() === plain(b).replace(/\s+/g, " ").trim();
+// Loja usada em alguma peça só pode ser editada, nunca excluída.
+export function assertStoreFree(store: Store, records: Record[]) {
+  const n = storeUse(store, records);
+  if (n)
+    throw Error(
+      `Esta loja está em ${n === 1 ? "1 peça" : n + " peças"} e não pode ser excluída.`,
+    );
+}
+export function checkStoreName(store: Store, stores: Store[]) {
+  if (stores.some((s) => s.id !== store.id && sameName(s.name, store.name)))
+    throw Error("Já existe uma loja com esse nome.");
+}
+// A identificação vem do nome, para que dois aparelhos migrando ao mesmo
+// tempo cheguem à mesma loja em vez de duplicá-la.
+export const migratedStoreId = (name: string) =>
+  "m-" +
+  (plain(name)
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 100) || "loja");
+// Cria lojas a partir dos textos de origem e canal ainda sem vínculo e
+// devolve só o que mudou. Só olha registros anteriores às lojas, que não
+// têm os campos de vínculo: um vínculo vazio ("") é escolha de "Outro".
+export function migrateStores(records: Record[], stores: Store[]) {
+  const all = [...stores];
+  const created: Store[] = [];
+  const find = (name: string) => {
+    const text = name.trim();
+    if (!text) return undefined;
+    let store = all.find((s) => sameName(s.name, text));
+    if (!store) {
+      store = {
+        id: migratedStoreId(text),
+        name: text.slice(0, 80),
+        type: "outro",
+        notes: "",
+      };
+      all.push(store);
+      created.push(store);
+    }
+    return store;
+  };
+  const changed: Record[] = [];
+  for (const r of records) {
+    if (r.kind !== "piece") continue;
+    const next = { ...r };
+    if (r.purchaseStoreId === undefined) {
+      const store = find(r.origin);
+      if (store) next.purchaseStoreId = store.id;
+    }
+    if (
+      r.sale !== null &&
+      r.saleStoreId === undefined &&
+      r.saleStoreOther === undefined
+    ) {
+      const store = find(r.saleChannel || "");
+      if (store) next.saleStoreId = store.id;
+    }
+    if (
+      next.purchaseStoreId !== r.purchaseStoreId ||
+      next.saleStoreId !== r.saleStoreId
+    )
+      changed.push(next);
+  }
+  return { stores: created, records: changed };
+}
+export const emptyStore = (type: StoreType = "brecho"): Store => ({
+  id: crypto.randomUUID(),
+  name: "",
+  type,
+  notes: "",
+});
+export function backup(records: Record[], stores: Store[] = []) {
   return JSON.stringify(
     {
       app: "conta-de-mae",
-      version: 1,
+      version: 2,
       createdAt: new Date().toISOString(),
       records,
+      stores,
     },
     null,
     2,
   );
 }
-export function readBackup(text: string): Record[] {
+// Aceita cópias antigas (versão 1), que não tinham lojas.
+export function readBackup(text: string): {
+  records: Record[];
+  stores: Store[];
+} {
   if (text.length > 10_000_000) throw Error("O arquivo excede 10 MB.");
   const data = JSON.parse(text);
-  if (data.app !== "conta-de-mae" || data.version !== 1)
+  if (data.app !== "conta-de-mae" || ![1, 2].includes(data.version))
     throw Error("Este arquivo não é uma cópia do Conta de Mãe.");
-  return parseRecords(JSON.stringify(data.records));
+  return {
+    records: parseRecords(JSON.stringify(data.records)),
+    stores:
+      data.version === 1 ? [] : parseStores(JSON.stringify(data.stores ?? [])),
+  };
 }
+// Onde vendeu: loja cadastrada (storeId) ou nome livre de "Outro" (other).
+// O nome também fica em saleChannel, por compatibilidade.
 export function createSale(
   record: Record,
   price: string,
@@ -128,6 +263,8 @@ export function createSale(
   date: string,
   received: string,
   channel: string,
+  storeId = "",
+  other = "",
 ) {
   const next = {
     ...record,
@@ -136,6 +273,8 @@ export function createSale(
     saleDate: date,
     received,
     saleChannel: channel.trim(),
+    saleStoreId: storeId,
+    saleStoreOther: other.trim(),
     reserved: false,
   };
   validateRecord(next);

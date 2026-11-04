@@ -11,6 +11,7 @@ describe("navegação", () => {
       { name: "editar" },
       { name: "editar", id: "abc-1" },
       { name: "configuracoes" },
+      { name: "lojas" },
     ];
     for (const route of routes)
       expect(parseRoute(routeHash(route))).toEqual(route);
