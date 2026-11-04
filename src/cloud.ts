@@ -68,11 +68,14 @@ export const resetPassword = (email: string) =>
   sendPasswordResetEmail(ready(), email.trim());
 export async function signIn(keep = true) {
   if (!auth) throw Error("O acesso real aguarda a configuração do Firebase.");
-  await remember(keep);
+  // Sem await: esperar antes de abrir a janela faz o navegador bloqueá-la.
+  // O Firebase executa as operações em fila, então a persistência vale
+  // para este login.
+  const persisted = remember(keep);
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
   try {
-    await signInWithPopup(auth, provider);
+    await Promise.all([persisted, signInWithPopup(auth, provider)]);
   } catch (err) {
     if (ignoredAuthError(err)) return;
     // Navegadores de celular costumam bloquear a janela; segue pela página.
