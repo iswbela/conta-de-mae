@@ -27,18 +27,40 @@ export function cents(s: string) {
     throw Error("Valor acima do limite permitido.");
   return result;
 }
+// Valor com sinal, como aparece nas listas: "+ R$ 10,00" ou "− R$ 10,00".
+export const signed = (n: number) => (n < 0 ? "− " : "+ ") + money(Math.abs(n));
 export function profit(r: Record) {
   return r.sale === null || r.cost === null ? null : r.sale - r.fees - r.cost;
 }
+// O que efetivamente chega: venda menos taxas.
+export const net = (r: Record) => (r.sale ?? 0) - r.fees;
+export type MovementType = "purchase" | "sale" | "expense" | "income";
+export type Movement = {
+  id: string;
+  recordId: string;
+  type: MovementType;
+  name: string;
+  title: string;
+  date: string;
+  value: number;
+};
+export const movementLabel: { [type in MovementType]: string } = {
+  sale: "venda recebida",
+  purchase: "compra de peça",
+  expense: "despesa",
+  income: "entrada avulsa",
+};
 export function movements(records: Record[]) {
   return records
     .flatMap((r) => {
-      const rows: { id: string; name: string; date: string; value: number }[] =
-        [];
+      const rows: Movement[] = [];
       if (r.kind !== "piece")
         rows.push({
           id: r.id,
+          recordId: r.id,
+          type: r.kind,
           name: r.name,
+          title: r.name,
           date: r.date,
           value: (r.cost || 0) * (r.kind === "income" ? 1 : -1),
         });
@@ -46,14 +68,20 @@ export function movements(records: Record[]) {
         if (!r.historical && r.cost !== null)
           rows.push({
             id: r.id + "purchase",
+            recordId: r.id,
+            type: "purchase",
             name: "Compra · " + r.name,
+            title: r.name,
             date: r.date,
             value: -r.cost,
           });
         if (r.sale !== null && r.received)
           rows.push({
             id: r.id + "sale",
+            recordId: r.id,
+            type: "sale",
             name: "Venda · " + r.name,
+            title: r.name,
             date: r.received,
             value: r.sale - r.fees,
           });
@@ -66,6 +94,107 @@ export type Period = { start: string; end: string };
 export const inPeriod = (date: string, period: Period) =>
   (!period.start || date >= period.start) &&
   (!period.end || date <= period.end);
+const pad = (n: number) => String(n).padStart(2, "0");
+const isoDay = (d: Date) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const today = () => isoDay(new Date());
+export const shortDate = (date: string) =>
+  date.slice(8, 10) + "/" + date.slice(5, 7);
+export const fullDate = (date: string) => date.split("-").reverse().join("/");
+// Dias corridos entre duas datas no formato AAAA-MM-DD.
+export const daysBetween = (from: string, to: string) =>
+  Math.round(
+    (Date.parse(to + "T12:00:00Z") - Date.parse(from + "T12:00:00Z")) /
+      86_400_000,
+  );
+// A partir daqui a peça aparece como parada.
+export const STALE_DAYS = 60;
+export const stale = (r: Record, on: string) =>
+  r.sale === null && daysBetween(r.date, on) > STALE_DAYS;
+export const MONTHS = [
+  "janeiro",
+  "fevereiro",
+  "março",
+  "abril",
+  "maio",
+  "junho",
+  "julho",
+  "agosto",
+  "setembro",
+  "outubro",
+  "novembro",
+  "dezembro",
+];
+export const monthName = (month: string) =>
+  MONTHS[Number(month.slice(5, 7)) - 1];
+export function addMonths(month: string, n: number) {
+  const total = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;
+  const next = total + n;
+  return `${Math.floor(next / 12)}-${pad((next % 12) + 1)}`;
+}
+export const monthPeriod = (month: string): Period => ({
+  start: month + "-01",
+  end: isoDay(
+    new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0),
+  ),
+});
+export type Preset = "month" | "lastMonth" | "90days" | "all" | "custom";
+export const presetLabel: { [p in Preset]: string } = {
+  month: "Este mês",
+  lastMonth: "Mês passado",
+  "90days": "90 dias",
+  all: "Todo o período",
+  custom: "Personalizado",
+};
+export function presetPeriod(preset: Preset, on: string): Period {
+  const month = on.slice(0, 7);
+  if (preset === "month") return monthPeriod(month);
+  if (preset === "lastMonth") return monthPeriod(addMonths(month, -1));
+  if (preset === "90days") {
+    const d = new Date(on + "T12:00:00");
+    d.setDate(d.getDate() - 89);
+    return { start: isoDay(d), end: on };
+  }
+  return { start: "", end: "" };
+}
+// Entradas e saídas de cada mês, do mais antigo ao mais recente.
+export function monthlyTotals(records: Record[], last: string, count = 6) {
+  const rows = movements(records);
+  return Array.from({ length: count }, (_, i) => {
+    const month = addMonths(last, i - count + 1);
+    const inMonth = rows.filter((r) => r.date.startsWith(month));
+    const income = inMonth.reduce((s, r) => s + Math.max(r.value, 0), 0);
+    const expense = inMonth.reduce((s, r) => s - Math.min(r.value, 0), 0);
+    return { month, income, expense, balance: income - expense };
+  });
+}
+// Divide o que saiu entre compras de peças e despesas avulsas.
+export function expenseSplit(records: Record[], period: Period) {
+  const rows = movements(records).filter((r) => inPeriod(r.date, period));
+  const sum = (type: MovementType) =>
+    rows.filter((r) => r.type === type).reduce((s, r) => s - r.value, 0);
+  return { purchases: sum("purchase"), expenses: sum("expense") };
+}
+// Separa as peças pelo momento em que cada uma está.
+export function groupStock(records: Record[]) {
+  const pieces = records.filter((r) => r.kind === "piece");
+  return {
+    forSale: pieces
+      .filter((r) => r.sale === null)
+      .sort((a, b) => b.date.localeCompare(a.date)),
+    pending: pieces
+      .filter((r) => r.sale !== null && !r.received)
+      .sort((a, b) => a.saleDate.localeCompare(b.saleDate)),
+    paid: pieces
+      .filter((r) => r.sale !== null && !!r.received)
+      .sort((a, b) => b.received.localeCompare(a.received)),
+  };
+}
+const plain = (s: string) =>
+  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+// Busca sem acentos no nome, na origem e nas observações.
+export const matches = (r: Record, query: string) =>
+  plain(r.name + " " + r.origin + " " + r.notes).includes(plain(query));
 export const status = (r: Record) =>
   r.sale !== null ? "Vendida" : r.reserved ? "Reservada" : "Disponível";
 export function summarize(records: Record[], period: Period) {

@@ -69,3 +69,130 @@ describe("períodos e exportação", () => {
   it("preserva centavos sem arredondar frações extras", () =>
     expect(cents("0,29")).toBe(29));
 });
+import {
+  monthlyTotals,
+  expenseSplit,
+  groupStock,
+  daysBetween,
+  stale,
+  STALE_DAYS,
+  addMonths,
+  presetPeriod,
+  matches,
+} from "./domain";
+const expense: Record = {
+  ...piece,
+  id: "2",
+  name: "Embalagens",
+  kind: "expense",
+  cost: 1000,
+  date: "2026-10-20",
+  sale: null,
+  fees: 0,
+  saleDate: "",
+};
+describe("mês a mês", () => {
+  const sold = { ...piece, received: "2026-11-03" };
+  const months = monthlyTotals([sold, expense], "2026-11");
+  it("traz seis meses terminando no mês pedido", () => {
+    expect(months.map((m) => m.month)).toEqual([
+      "2026-06",
+      "2026-07",
+      "2026-08",
+      "2026-09",
+      "2026-10",
+      "2026-11",
+    ]);
+  });
+  it("soma entradas, saídas e saldo de cada mês", () => {
+    expect(months[5]).toEqual({
+      month: "2026-11",
+      income: 5500,
+      expense: 3000,
+      balance: 2500,
+    });
+    expect(months[4]).toMatchObject({ income: 0, expense: 1000 });
+  });
+  it("atravessa a virada do ano", () => {
+    expect(addMonths("2026-01", -1)).toBe("2025-12");
+    expect(addMonths("2025-12", 1)).toBe("2026-01");
+  });
+});
+describe("para onde foi o que saiu", () => {
+  it("separa compras de peças e despesas avulsas", () =>
+    expect(expenseSplit([piece, expense], { start: "", end: "" })).toEqual({
+      purchases: 3000,
+      expenses: 1000,
+    }));
+  it("respeita o período", () =>
+    expect(
+      expenseSplit([piece, expense], { start: "2026-11-01", end: "" }),
+    ).toEqual({ purchases: 3000, expenses: 0 }));
+  it("ignora entradas avulsas e estoque antigo", () =>
+    expect(
+      expenseSplit(
+        [
+          { ...expense, kind: "income" },
+          { ...piece, historical: true },
+        ],
+        { start: "", end: "" },
+      ),
+    ).toEqual({ purchases: 0, expenses: 0 }));
+});
+describe("agrupamento do estoque", () => {
+  const forSale = { ...piece, id: "a", sale: null, fees: 0, saleDate: "" };
+  const older = { ...forSale, id: "b", date: "2026-09-01" };
+  const pending = { ...piece, id: "c" };
+  const paid = { ...piece, id: "d", received: "2026-11-04" };
+  const groups = groupStock([paid, older, expense, pending, forSale]);
+  it("separa à venda, falta receber e pagas", () => {
+    expect(groups.forSale.map((r) => r.id)).toEqual(["a", "b"]);
+    expect(groups.pending.map((r) => r.id)).toEqual(["c"]);
+    expect(groups.paid.map((r) => r.id)).toEqual(["d"]);
+  });
+  it("deixa lançamentos avulsos de fora", () =>
+    expect(
+      [...groups.forSale, ...groups.pending, ...groups.paid].some(
+        (r) => r.kind !== "piece",
+      ),
+    ).toBe(false));
+  it("busca sem acentos", () => {
+    expect(matches({ ...piece, name: "Cardigã de tricô" }, "cardiga")).toBe(
+      true,
+    );
+    expect(matches(piece, "bolsa")).toBe(false);
+  });
+});
+describe("dias em estoque", () => {
+  const forSale = { ...piece, sale: null, fees: 0, saleDate: "" };
+  it("conta dias corridos", () => {
+    expect(daysBetween("2026-10-31", "2026-11-02")).toBe(2);
+    expect(daysBetween("2026-02-28", "2026-03-01")).toBe(1);
+  });
+  it("só marca como parada depois de 60 dias", () => {
+    expect(STALE_DAYS).toBe(60);
+    expect(stale(forSale, "2026-12-31")).toBe(false);
+    expect(stale(forSale, "2027-01-01")).toBe(true);
+  });
+  it("peça vendida nunca está parada", () =>
+    expect(stale(piece, "2027-06-01")).toBe(false));
+});
+describe("períodos prontos", () => {
+  it("este mês e mês passado", () => {
+    expect(presetPeriod("month", "2026-11-04")).toEqual({
+      start: "2026-11-01",
+      end: "2026-11-30",
+    });
+    expect(presetPeriod("lastMonth", "2026-03-15")).toEqual({
+      start: "2026-02-01",
+      end: "2026-02-28",
+    });
+  });
+  it("90 dias incluem hoje", () =>
+    expect(presetPeriod("90days", "2026-11-04")).toEqual({
+      start: "2026-08-07",
+      end: "2026-11-04",
+    }));
+  it("todo o período não tem limites", () =>
+    expect(presetPeriod("all", "2026-11-04")).toEqual({ start: "", end: "" }));
+});
