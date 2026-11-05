@@ -7,8 +7,6 @@ import {
   groupStock,
   matches,
   money,
-  net,
-  salePlace,
   profit,
   shortDate,
   signed,
@@ -16,8 +14,11 @@ import {
   today,
 } from "../domain";
 import { type Route, type StockSection } from "../navigation";
-import { PieceRow, ScreenHeader, Section, Tag } from "../ui";
-import { ago, days, inStock } from "../text";
+import { Hero, MoreRow, PendingList, PieceRow, Section, Tag } from "../ui";
+import { days, inStock } from "../text";
+// Quantas linhas cada grupo mostra antes de "Mostrar as N".
+const FOR_SALE_ROWS = 5,
+  PAID_ROWS = 3;
 export default function Estoque({
   records,
   stores,
@@ -33,7 +34,9 @@ export default function Estoque({
   onReceive: (r: Record) => void;
   onSync: () => void;
 }) {
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(""),
+    [allForSale, setAllForSale] = useState(false),
+    [allPaid, setAllPaid] = useState(section === "vendidas");
   const now = today();
   const all = groupStock(records);
   const found = {
@@ -41,6 +44,11 @@ export default function Estoque({
     pending: all.pending.filter((r) => matches(r, search)),
     paid: all.paid.filter((r) => matches(r, search)),
   };
+  const forSale =
+    allForSale || search
+      ? found.forSale
+      : found.forSale.slice(0, FOR_SALE_ROWS);
+  const paid = allPaid || search ? found.paid : found.paid.slice(0, PAID_ROWS);
   useEffect(() => {
     if (section) document.getElementById(section)?.scrollIntoView();
   }, [section]);
@@ -59,171 +67,171 @@ export default function Estoque({
     </div>
   );
   return (
-    <main className="screen stock">
-      <ScreenHeader
+    <>
+      <Hero
         title="Estoque"
-        description="Todas as peças que você comprou para revender, separadas pelo momento em que cada uma está."
-      />
-      <button
-        type="button"
-        className="pill-button sync-button"
-        onClick={onSync}
+        description="Todas as suas peças, de onde cada uma está."
+        action={
+          <button type="button" className="hero-pill" onClick={onSync}>
+            <RefreshCw size={18} aria-hidden="true" />
+            Enjoei
+            <span className="visually-hidden">: atualizar o estoque</span>
+          </button>
+        }
       >
-        <RefreshCw size={18} aria-hidden="true" />
-        Atualizar do Enjoei
-      </button>
-      <nav className="counters" aria-label="Ir para a seção">
-        <button type="button" onClick={() => jump("a-venda")}>
-          <strong>{all.forSale.length}</strong>
-          <span>à venda</span>
-        </button>
-        <button
-          type="button"
-          className="amber"
-          onClick={() => jump("a-receber")}
+        <label className="search hero-search">
+          <Search size={20} strokeWidth={2.2} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Buscar uma peça"
+            placeholder="Buscar peça"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+        <nav className="hero-tiles three" aria-label="Ir para a seção">
+          <button
+            type="button"
+            className="tile"
+            onClick={() => jump("a-venda")}
+          >
+            <strong>{all.forSale.length}</strong>
+            <span>à venda</span>
+          </button>
+          <button
+            type="button"
+            className="tile amber"
+            onClick={() => jump("a-receber")}
+          >
+            <strong>{all.pending.length}</strong>
+            <span>falta receber</span>
+          </button>
+          <button
+            type="button"
+            className="tile"
+            onClick={() => jump("vendidas")}
+          >
+            <strong>{all.paid.length}</strong>
+            <span>{all.paid.length === 1 ? "vendida" : "vendidas"}</span>
+          </button>
+        </nav>
+      </Hero>
+      <main className="screen">
+        <Section
+          anchor="a-receber"
+          id="sec-a-receber"
+          title="Falta receber"
+          description="Você vendeu, mas o dinheiro ainda não chegou."
         >
-          <strong>{all.pending.length}</strong>
-          <span>falta receber</span>
-        </button>
-        <button type="button" onClick={() => jump("vendidas")}>
-          <strong>{all.paid.length}</strong>
-          <span>vendidas</span>
-        </button>
-      </nav>
-      <label className="search">
-        <Search size={18} aria-hidden="true" />
-        <input
-          type="search"
-          aria-label="Buscar uma peça"
-          placeholder="Buscar peça"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </label>
-      <Section
-        anchor="a-venda"
-        id="sec-a-venda"
-        title="À venda"
-        description="Peças que ainda estão com você. Ao lado, o preço do anúncio."
-      >
-        {found.forSale.length ? (
-          <div className="card">
-            {found.forSale.map((r) => (
-              <PieceRow
-                key={r.id}
-                photo={r.photos?.[0]}
-                title={r.name}
-                tag={r.reserved && <Tag tone="amber">Reservada</Tag>}
-                detail={
-                  stale(r, now) ? (
-                    <span className="warn">
-                      Parada há {days(daysBetween(r.date, now))}
-                    </span>
-                  ) : (
-                    inStock(r, now)
-                  )
-                }
-                end={
-                  r.listPrice != null ? (
-                    <>
-                      <strong>{money(r.listPrice)}</strong>
-                      <small>anunciado</small>
-                    </>
-                  ) : (
-                    <small>sem preço</small>
-                  )
-                }
-                onOpen={() => open(r)}
-              />
-            ))}
-          </div>
-        ) : (
-          nothing
-        )}
-      </Section>
-      <Section
-        anchor="a-receber"
-        id="sec-a-receber"
-        title="Vendidas, falta receber"
-        description="Você já vendeu, mas o dinheiro ainda não chegou. Toque em “Recebi” quando cair."
-      >
-        {found.pending.length ? (
-          <div className="card amber">
-            {found.pending.map((r) => (
-              <PieceRow
-                key={r.id}
-                photo={r.photos?.[0]}
-                tone="amber"
-                title={r.name}
-                detail={
-                  <>
-                    <strong>{money(net(r))}</strong>
-                    {salePlace(r, stores)
-                      ? " · " + salePlace(r, stores)
-                      : ""} · {ago(r.saleDate, now)}
-                  </>
-                }
-                onOpen={() => open(r)}
-                action={
-                  <button
-                    type="button"
-                    className="button small"
-                    aria-label={`Recebi o dinheiro de ${r.name}`}
-                    onClick={() => onReceive(r)}
-                  >
-                    Recebi
-                  </button>
-                }
-              />
-            ))}
-          </div>
-        ) : (
-          nothing
-        )}
-      </Section>
-      <Section
-        anchor="vendidas"
-        id="sec-vendidas"
-        title="Vendidas e pagas"
-        description="Vendas concluídas. Ao lado, quanto cada uma deu de lucro."
-      >
-        {found.paid.length ? (
-          <div className="card">
-            {found.paid.map((r) => {
-              const result = profit(r);
-              return (
+          {found.pending.length ? (
+            <PendingList
+              records={found.pending}
+              stores={stores}
+              onOpen={open}
+              onReceive={onReceive}
+            />
+          ) : (
+            nothing
+          )}
+        </Section>
+        <Section
+          anchor="a-venda"
+          id="sec-a-venda"
+          title="À venda"
+          description="Peças com você. Ao lado, o preço do anúncio."
+        >
+          {found.forSale.length ? (
+            <div className="card">
+              {forSale.map((r) => (
                 <PieceRow
                   key={r.id}
                   photo={r.photos?.[0]}
-                  tone="neutral"
                   title={r.name}
-                  detail={`Vendida ${shortDate(r.saleDate)} por ${money(r.sale!)}`}
-                  end={
-                    result === null ? (
-                      <>
-                        <span className="row-sub">Sem custo</span>
-                        <small>lucro não calculado</small>
-                      </>
+                  tag={r.reserved && <Tag tone="neutral">Reservada</Tag>}
+                  detail={
+                    stale(r, now) ? (
+                      <span className="warn">
+                        Parada há {days(daysBetween(r.date, now))}
+                      </span>
                     ) : (
-                      <>
-                        <strong
-                          className={result < 0 ? "negative" : "positive"}
-                        >
-                          {signed(result)}
-                        </strong>
-                        <small>{result < 0 ? "de prejuízo" : "de lucro"}</small>
-                      </>
+                      inStock(r, now)
+                    )
+                  }
+                  end={
+                    r.listPrice != null ? (
+                      <strong>{money(r.listPrice)}</strong>
+                    ) : (
+                      <small>sem preço</small>
                     )
                   }
                   onOpen={() => open(r)}
                 />
-              );
-            })}
-          </div>
-        ) : (
-          nothing
-        )}
-      </Section>
-    </main>
+              ))}
+              {forSale.length < found.forSale.length && (
+                <MoreRow
+                  expand
+                  label={`Mostrar as ${found.forSale.length} peças`}
+                  onClick={() => setAllForSale(true)}
+                />
+              )}
+            </div>
+          ) : (
+            nothing
+          )}
+        </Section>
+        <Section
+          anchor="vendidas"
+          id="sec-vendidas"
+          title="Vendidas e pagas"
+          description="Tudo certo. Ao lado, quanto cada uma deu de lucro."
+        >
+          {found.paid.length ? (
+            <div className="card">
+              {paid.map((r) => {
+                const result = profit(r);
+                return (
+                  <PieceRow
+                    key={r.id}
+                    photo={r.photos?.[0]}
+                    tone="neutral"
+                    title={r.name}
+                    detail={`Vendida ${shortDate(r.saleDate)} por ${money(r.sale!)}`}
+                    end={
+                      result === null ? (
+                        <>
+                          <strong className="muted">Sem custo</strong>
+                          <small>lucro não calculado</small>
+                        </>
+                      ) : (
+                        <>
+                          <strong
+                            className={result < 0 ? "negative" : "positive"}
+                          >
+                            {signed(result)}
+                          </strong>
+                          <small>
+                            {result < 0 ? "de prejuízo" : "de lucro"}
+                          </small>
+                        </>
+                      )
+                    }
+                    onOpen={() => open(r)}
+                  />
+                );
+              })}
+              {paid.length < found.paid.length && (
+                <MoreRow
+                  expand
+                  label={`Mostrar as ${found.paid.length} vendidas`}
+                  onClick={() => setAllPaid(true)}
+                />
+              )}
+            </div>
+          ) : (
+            nothing
+          )}
+        </Section>
+      </main>
+    </>
   );
 }

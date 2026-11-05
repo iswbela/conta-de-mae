@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Download } from "lucide-react";
+import { Check, Download } from "lucide-react";
 import {
   type Record,
   type Store,
@@ -11,7 +11,7 @@ import {
   signed,
   today,
 } from "../domain";
-import { MoneyField, Preview, Section } from "../ui";
+import { BackPill, Hero, MoneyField, Preview, Section } from "../ui";
 import { PhotoEditor } from "../PhotoViews";
 import { type PhotoItem, MAX_PHOTOS } from "../photos";
 import ImportDialog, { type ImportResult } from "../ImportDialog";
@@ -110,21 +110,18 @@ export default function EditarPeca({
     receives !== null && costCents !== null ? receives - costCents : null;
   return (
     <>
-      <header className="subheader centered">
-        <button
-          type="button"
-          className="text-button"
-          disabled={busy}
-          onClick={onCancel}
-        >
-          Cancelar
-        </button>
-        <h1>{isNew ? "Nova peça" : "Editar peça"}</h1>
-        <span />
-      </header>
+      <Hero
+        top={<BackPill label="Cancelar" onClick={onCancel} disabled={busy} />}
+        title={isNew ? "Nova peça" : "Editar peça"}
+        description={
+          isNew
+            ? "Preencha o que souber. Dá para completar depois."
+            : "Mude o que precisar e salve no fim."
+        }
+      />
       <form
         id="piece-form"
-        className="screen sub with-footer form-screen"
+        className="screen with-footer form-screen"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
@@ -453,6 +450,7 @@ export default function EditarPeca({
           className="button primary"
           disabled={busy}
         >
+          <Check size={20} strokeWidth={2.6} aria-hidden="true" />
           {busy ? "Salvando…" : isNew ? "Cadastrar peça" : "Salvar alterações"}
         </button>
       </div>

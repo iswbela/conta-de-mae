@@ -499,7 +499,6 @@ export default function App() {
       screen = (
         <Resumo
           records={records}
-          stores={stores}
           period={period}
           onPeriod={setPeriod}
           go={go}
@@ -611,6 +610,7 @@ export default function App() {
           onSave={saveStore}
           busy={busy}
           error={error}
+          banner={alerts}
         />
       );
       break;
@@ -647,6 +647,12 @@ export default function App() {
           }
           onRestore={(file) => void chooseBackup(file)}
           onSignOut={leave}
+          banner={
+            <>
+              {demoBanner}
+              {alerts}
+            </>
+          }
         />
       );
       break;
@@ -655,9 +661,6 @@ export default function App() {
   return (
     <PhotoContext.Provider value={photos}>
       <div className="app">
-        {!isTab && alerts && route.name !== "peca" && (
-          <div className="screen-alerts">{alerts}</div>
-        )}
         {screen}
         {isTab && (
           <>
@@ -779,7 +782,7 @@ export default function App() {
 }
 function Missing({ onBack }: { onBack: () => void }) {
   return (
-    <main className="screen">
+    <main className="screen alone">
       <div className="card">
         <p className="empty">
           Esta peça não foi encontrada. Ela pode ter sido excluída.

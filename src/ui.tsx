@@ -1,49 +1,87 @@
 import { useState, type ReactNode } from "react";
 import {
   ArrowDownLeft,
+  ArrowRightLeft,
   ArrowUpRight,
-  CalendarDays,
+  Check,
   ChevronDown,
   ChevronLeft,
+  ChevronRight,
+  House,
   ImageIcon,
-  LayoutDashboard,
+  Info,
   Package,
   Plus,
-  Wallet,
 } from "lucide-react";
 import Dialog from "./Dialog";
 import {
   type Period,
   type Preset,
-  fullDate,
-  presetLabel,
+  type Record,
+  type Store,
+  MONTHS,
+  money,
+  monthName,
+  net,
   presetPeriod,
+  salePlace,
   shortDate,
   signed,
   today,
 } from "./domain";
 import { type Tab } from "./navigation";
 import { usePhotoUrl } from "./photos";
-export function ScreenHeader({
+import { ago } from "./text";
+// Faixa verde do topo. Nas abas leva título, frase e os números do período;
+// nas subtelas, a pílula de voltar acima do título.
+export function Hero({
   title,
   description,
-  eyebrow,
   action,
+  top,
+  children,
 }: {
   title: string;
-  description: ReactNode;
-  eyebrow?: string;
+  description?: ReactNode;
   action?: ReactNode;
+  top?: ReactNode;
+  children?: ReactNode;
 }) {
   return (
-    <header className="screen-head">
-      <div>
-        {eyebrow && <span className="eyebrow">{eyebrow}</span>}
-        <h1>{title}</h1>
-        <p>{description}</p>
+    <header className="hero">
+      <span className="hero-circle" aria-hidden="true" />
+      {top && <div className="hero-top">{top}</div>}
+      <div className="hero-head">
+        <div>
+          <h1>{title}</h1>
+          {description && <p>{description}</p>}
+        </div>
+        {action}
       </div>
-      {action}
+      {children}
     </header>
+  );
+}
+// Pílula branca de 44 px: voltar com o nome da tela de origem.
+export function BackPill({
+  label,
+  onClick,
+  disabled,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className="pill back"
+      onClick={onClick}
+      disabled={disabled}
+    >
+      <ChevronLeft size={22} strokeWidth={2.4} aria-hidden="true" />
+      {label}
+    </button>
   );
 }
 export function SectionHeader({
@@ -124,11 +162,11 @@ export function PieceRow({
   const body = (
     <>
       <span className="row-main">
-        <span className="row-title">
-          <span>{title}</span>
+        <span className="row-title">{title}</span>
+        <span className="row-sub">
           {tag}
+          {detail}
         </span>
-        <span className="row-sub">{detail}</span>
       </span>
       {end && <span className="row-end">{end}</span>}
     </>
@@ -136,8 +174,8 @@ export function PieceRow({
   if (action)
     return (
       <div className="row">
-        <Thumb tone={tone} photo={photo} />
         <button type="button" className="row-link" onClick={onOpen}>
+          <Thumb tone={tone} photo={photo} />
           {body}
         </button>
         {action}
@@ -166,14 +204,14 @@ export function MoneyRow({
     <>
       <span className={"flow " + (value < 0 ? "out" : "in")} aria-hidden="true">
         {value < 0 ? (
-          <ArrowUpRight size={16} strokeWidth={2.5} />
+          <ArrowUpRight size={18} strokeWidth={2.2} />
         ) : (
-          <ArrowDownLeft size={16} strokeWidth={2.5} />
+          <ArrowDownLeft size={18} strokeWidth={2.2} />
         )}
       </span>
       <span className="row-main">
-        <span className="row-title small">{title}</span>
-        <span className="row-sub small">{detail}</span>
+        <span className="row-title">{title}</span>
+        <span className="row-sub">{detail}</span>
       </span>
       <strong className={"amount" + (value < 0 ? "" : " positive")}>
         {signed(value)}
@@ -188,29 +226,84 @@ export function MoneyRow({
     <div className="money-row">{body}</div>
   );
 }
-export function SubHeader({
-  back,
-  onBack,
-  action,
+// Última linha de um grupo: mostra o resto da lista ou leva a outra tela.
+export function MoreRow({
+  label,
+  onClick,
+  expand = false,
 }: {
-  back: string;
-  onBack: () => void;
-  action?: ReactNode;
+  label: string;
+  onClick: () => void;
+  expand?: boolean;
 }) {
   return (
-    <header className="subheader">
-      <button type="button" className="back" onClick={onBack}>
-        <ChevronLeft size={20} strokeWidth={2.25} aria-hidden="true" />
-        {back}
-      </button>
-      {action}
-    </header>
+    <button type="button" className="more-row" onClick={onClick}>
+      {label}
+      {expand ? (
+        <ChevronDown size={16} strokeWidth={2.4} aria-hidden="true" />
+      ) : (
+        <ChevronRight size={16} strokeWidth={2.4} aria-hidden="true" />
+      )}
+    </button>
+  );
+}
+// Vendas que ainda não viraram dinheiro, com o botão "Recebi".
+export function PendingList({
+  records,
+  stores,
+  onOpen,
+  onReceive,
+}: {
+  records: Record[];
+  stores: Store[];
+  onOpen: (r: Record) => void;
+  onReceive: (r: Record) => void;
+}) {
+  const now = today();
+  return (
+    <div className="card amber">
+      {records.map((r) => (
+        <PieceRow
+          key={r.id}
+          photo={r.photos?.[0]}
+          tone="amber"
+          title={r.name}
+          detail={
+            <>
+              <strong>{money(net(r))}</strong>
+              {salePlace(r, stores) ? " · " + salePlace(r, stores) : ""} ·{" "}
+              {ago(r.saleDate, now)}
+            </>
+          }
+          onOpen={() => onOpen(r)}
+          action={
+            <button
+              type="button"
+              className="button small"
+              aria-label={`Recebi o dinheiro de ${r.name}`}
+              onClick={() => onReceive(r)}
+            >
+              <Check size={16} strokeWidth={2.6} aria-hidden="true" />
+              Recebi
+            </button>
+          }
+        />
+      ))}
+    </div>
+  );
+}
+export function InfoNote({ children }: { children: ReactNode }) {
+  return (
+    <p className="info-note">
+      <Info size={18} strokeWidth={2.2} aria-hidden="true" />
+      <span>{children}</span>
+    </p>
   );
 }
 const tabItems: [Tab, string, typeof Package][] = [
-  ["resumo", "Resumo", LayoutDashboard],
+  ["resumo", "Resumo", House],
   ["estoque", "Estoque", Package],
-  ["movimentacoes", "Movimentações", Wallet],
+  ["movimentacoes", "Movimentações", ArrowRightLeft],
 ];
 export function TabBar({
   current,
@@ -232,7 +325,7 @@ export function TabBar({
           }}
         >
           <span>
-            <Icon size={20} aria-hidden="true" />
+            <Icon size={22} strokeWidth={2} aria-hidden="true" />
           </span>
           {label}
         </a>
@@ -249,7 +342,7 @@ export function Fab({
 }) {
   return (
     <button type="button" className="fab" onClick={onClick}>
-      <Plus size={18} strokeWidth={2.5} aria-hidden="true" />
+      <Plus size={20} strokeWidth={2.4} aria-hidden="true" />
       {label}
     </button>
   );
@@ -429,47 +522,73 @@ export function Preview({
   );
 }
 export type PeriodChoice = { preset: Preset } & Period;
-export const describePeriod = (p: PeriodChoice) =>
-  p.preset === "all" || (!p.start && !p.end)
-    ? "Todo o período"
-    : `${p.start ? shortDate(p.start) : "início"} a ${p.end ? fullDate(p.end) : "hoje"}`;
-export function PeriodButton({
+const mon = (date: string) => MONTHS[Number(date.slice(5, 7)) - 1].slice(0, 3);
+const dayMonth = (date: string) =>
+  `${Number(date.slice(8, 10))} de ${mon(date)}`;
+// Frase curta do período, como em "Sobrou · 1 a 5 de nov".
+export function describePeriod(p: PeriodChoice, now = today()) {
+  if (p.preset === "all" || (!p.start && !p.end)) return "todo o período";
+  if (p.preset === "lastMonth") return monthName(p.start);
+  if (p.preset === "90days") return "desde " + dayMonth(p.start);
+  if (p.preset === "month") {
+    const end = p.end > now ? now : p.end;
+    return end <= p.start
+      ? dayMonth(p.start)
+      : `${Number(p.start.slice(8, 10))} a ${dayMonth(end)}`;
+  }
+  if (!p.start) return "até " + dayMonth(p.end);
+  if (!p.end) return "desde " + dayMonth(p.start);
+  return `${dayMonth(p.start)} a ${dayMonth(p.end)}`;
+}
+const presets: [Preset, string][] = [
+  ["month", "Este mês"],
+  ["lastMonth", "Mês passado"],
+  ["90days", "90 dias"],
+  ["all", "Tudo"],
+  ["custom", "Personalizado"],
+];
+// Chips do período sobre a faixa verde. "Personalizado" abre as datas.
+export function PeriodChips({
   period,
   onChange,
 }: {
   period: PeriodChoice;
   onChange: (p: PeriodChoice) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [custom, setCustom] = useState(false);
   return (
     <>
-      <button
-        type="button"
-        className="period-button"
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      >
-        <CalendarDays size={18} aria-hidden="true" />
-        <span>
-          <span className="muted">Período:</span> {describePeriod(period)}
-        </span>
-        <ChevronDown size={18} aria-hidden="true" className="muted" />
-      </button>
-      {open && (
-        <PeriodSheet
+      <div className="hero-chips" role="group" aria-label="Período">
+        {presets.map(([preset, label]) => (
+          <button
+            key={preset}
+            type="button"
+            aria-pressed={period.preset === preset}
+            aria-haspopup={preset === "custom" ? "dialog" : undefined}
+            onClick={() =>
+              preset === "custom"
+                ? setCustom(true)
+                : onChange({ preset, ...presetPeriod(preset, today()) })
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {custom && (
+        <CustomPeriod
           period={period}
-          onClose={() => setOpen(false)}
+          onClose={() => setCustom(false)}
           onChange={(p) => {
             onChange(p);
-            setOpen(false);
+            setCustom(false);
           }}
         />
       )}
     </>
   );
 }
-const presets: Preset[] = ["month", "lastMonth", "90days", "all", "custom"];
-function PeriodSheet({
+function CustomPeriod({
   period,
   onChange,
   onClose,
@@ -478,12 +597,11 @@ function PeriodSheet({
   onChange: (p: PeriodChoice) => void;
   onClose: () => void;
 }) {
-  const [preset, setPreset] = useState(period.preset),
-    [start, setStart] = useState(period.start),
+  const [start, setStart] = useState(period.start),
     [end, setEnd] = useState(period.end);
   return (
     <Dialog
-      title="Período"
+      title="Período personalizado"
       description="Escolha de quando são os valores que aparecem nas telas."
       onClose={onClose}
     >
@@ -491,48 +609,29 @@ function PeriodSheet({
         className="sheet-form"
         onSubmit={(e) => {
           e.preventDefault();
-          onChange(
-            preset === "custom"
-              ? { preset, start, end }
-              : { preset, ...presetPeriod(preset, today()) },
-          );
+          onChange({ preset: "custom", start, end });
         }}
       >
-        <Chips
-          legend="Mostrar"
-          value={preset}
-          onChange={(p) => {
-            setPreset(p);
-            if (p !== "custom") {
-              const next = presetPeriod(p, today());
-              setStart(next.start);
-              setEnd(next.end);
-            }
-          }}
-          options={presets.map((p) => ({ value: p, label: presetLabel[p] }))}
-        />
-        {preset === "custom" && (
-          <div className="grid-2">
-            <label className="field">
-              De
-              <input
-                type="date"
-                max={end || undefined}
-                value={start}
-                onChange={(e) => setStart(e.target.value)}
-              />
-            </label>
-            <label className="field">
-              Até
-              <input
-                type="date"
-                min={start || undefined}
-                value={end}
-                onChange={(e) => setEnd(e.target.value)}
-              />
-            </label>
-          </div>
-        )}
+        <div className="grid-2">
+          <label className="field">
+            De
+            <input
+              type="date"
+              max={end || undefined}
+              value={start}
+              onChange={(e) => setStart(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            Até
+            <input
+              type="date"
+              min={start || undefined}
+              value={end}
+              onChange={(e) => setEnd(e.target.value)}
+            />
+          </label>
+        </div>
         <div className="sheet-actions">
           <button className="button primary">Mostrar período</button>
           <button type="button" className="button ghost" onClick={onClose}>

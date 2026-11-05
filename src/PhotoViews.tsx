@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ImageIcon, Plus, Star, X } from "lucide-react";
 import {
   type PhotoItem,
@@ -77,26 +77,42 @@ function AddPhotos({
     </label>
   );
 }
-// Galeria do detalhe: foto principal grande e as outras embaixo.
+// Topo do detalhe: as fotos ocupam a largura toda e passam de lado, com os
+// pontos embaixo. Os botões de voltar e editar ficam por cima.
 export function Gallery({
   paths,
   owner,
   recordId,
   onAdd,
   onError,
+  children,
 }: {
   paths: string[];
   owner: string | null;
   recordId: string;
   onAdd: (items: PhotoItem[]) => void;
   onError: (message: string) => void;
+  children?: ReactNode;
 }) {
-  const [main, ...rest] = paths;
+  const [index, setIndex] = useState(0);
   return (
-    <div className="gallery">
-      {main ? (
-        <div className="photo-main">
-          <PhotoImage item={{ path: main }} alt="Foto principal da peça" />
+    <header className="photo-hero">
+      {paths.length ? (
+        <div
+          className="photo-track"
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            setIndex(Math.round(el.scrollLeft / el.clientWidth));
+          }}
+        >
+          {paths.map((path, i) => (
+            <span className="photo-slide" key={path}>
+              <PhotoImage
+                item={{ path }}
+                alt={i === 0 ? "Foto principal da peça" : `Foto ${i + 1}`}
+              />
+            </span>
+          ))}
         </div>
       ) : (
         <div className="photo-empty" role="img" aria-label="Sem foto">
@@ -104,24 +120,24 @@ export function Gallery({
           <span>Sem foto</span>
         </div>
       )}
-      {(rest.length > 0 || paths.length < MAX_PHOTOS) && (
-        <div className="photo-strip">
-          {rest.map((path, i) => (
-            <span className="photo-small" key={path}>
-              <PhotoImage item={{ path }} alt={`Foto ${i + 2}`} />
-            </span>
+      <div className="photo-top">{children}</div>
+      {paths.length > 1 && (
+        <div className="photo-dots" aria-hidden="true">
+          {paths.map((path, i) => (
+            <span key={path} className={i === index ? "on" : ""} />
           ))}
-          <AddPhotos
-            className="photo-add"
-            owner={owner}
-            recordId={recordId}
-            room={MAX_PHOTOS - paths.length}
-            onAdd={onAdd}
-            onError={onError}
-          />
         </div>
       )}
-    </div>
+      <AddPhotos
+        className="photo-add-pill"
+        label="Foto"
+        owner={owner}
+        recordId={recordId}
+        room={MAX_PHOTOS - paths.length}
+        onAdd={onAdd}
+        onError={onError}
+      />
+    </header>
   );
 }
 // Fotos na edição: tirar, escolher a principal e adicionar.

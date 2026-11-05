@@ -8,7 +8,7 @@ import {
   Store,
   Upload,
 } from "lucide-react";
-import { Section, SubHeader } from "../ui";
+import { BackPill, Hero, Section } from "../ui";
 import Dialog from "../Dialog";
 import { HandleField } from "../EnjoeiSyncDialog";
 import { BAD_HANDLE, enjoeiHandle } from "../importar";
@@ -57,6 +57,7 @@ export default function Configuracoes({
   onExportPieces,
   onRestore,
   onSignOut,
+  banner,
 }: {
   demo: boolean;
   email: string;
@@ -72,13 +73,18 @@ export default function Configuracoes({
   onExportPieces: () => void;
   onRestore: (file: File | undefined) => void;
   onSignOut: () => void;
+  banner?: ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
   return (
     <>
-      <SubHeader back="Resumo" onBack={onBack} />
-      <main className="screen sub settings">
-        <h1 className="page-title">Configurações</h1>
+      <Hero
+        top={<BackPill label="Resumo" onClick={onBack} />}
+        title="Configurações"
+        description="Cadastros, cópias dos seus dados e a sua conta."
+      />
+      <main className="screen settings">
+        {banner}
         <Section
           id="sec-cad"
           title="Cadastros"
@@ -100,7 +106,7 @@ export default function Configuracoes({
                   · brechós, bazares, sites e redes
                 </span>
               </span>
-              <ChevronRight size={18} aria-hidden="true" className="muted" />
+              <ChevronRight size={20} aria-hidden="true" className="muted" />
             </button>
             <button
               type="button"

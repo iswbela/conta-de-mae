@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import {
   type Record,
@@ -9,7 +9,7 @@ import {
 } from "../domain";
 import { emptyStore } from "../records";
 import { StoreDialog } from "../StoreDialogs";
-import { Confirm, ScreenHeader, SubHeader } from "../ui";
+import { BackPill, Confirm, Hero } from "../ui";
 const usage = (n: number) =>
   n === 0 ? "sem uso" : n === 1 ? "em 1 peça" : `em ${n} peças`;
 export default function Lojas({
@@ -19,6 +19,7 @@ export default function Lojas({
   onSave,
   busy,
   error,
+  banner,
 }: {
   stores: Store[];
   records: Record[];
@@ -26,6 +27,7 @@ export default function Lojas({
   onSave: (s: Store, remove?: boolean) => Promise<boolean>;
   busy: boolean;
   error: string;
+  banner?: ReactNode;
 }) {
   const [query, setQuery] = useState(""),
     [editing, setEditing] = useState<{ store: Store; isNew: boolean } | null>(
@@ -38,23 +40,13 @@ export default function Lojas({
   const inUse = removing ? storeUse(removing, records) : 0;
   return (
     <>
-      <SubHeader back="Configurações" onBack={onBack} />
-      <main className="screen sub stores">
-        <ScreenHeader
-          eyebrow="Cadastros"
-          title="Lojas"
-          description="Lugares onde você compra, anuncia ou vende. Aparecem nos campos “Onde comprou”, “Onde anunciou” e “Onde vendeu”."
-        />
-        <button
-          type="button"
-          className="button primary"
-          onClick={() => setEditing({ store: emptyStore(), isNew: true })}
-        >
-          <Plus size={18} strokeWidth={2.5} aria-hidden="true" />
-          Nova loja
-        </button>
-        <label className="search">
-          <Search size={18} aria-hidden="true" />
+      <Hero
+        top={<BackPill label="Configurações" onClick={onBack} />}
+        title="Lojas"
+        description="Onde você compra, anuncia e vende. Aparecem ao cadastrar peças e vendas."
+      >
+        <label className="search hero-search">
+          <Search size={20} strokeWidth={2.2} aria-hidden="true" />
           <input
             type="search"
             aria-label="Buscar loja"
@@ -63,10 +55,13 @@ export default function Lojas({
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
+      </Hero>
+      <main className="screen with-footer stores">
+        {banner}
         <div className="list-head">
           <h2>
             {stores.length}{" "}
-            {stores.length === 1 ? "LOJA CADASTRADA" : "LOJAS CADASTRADAS"}
+            {stores.length === 1 ? "loja cadastrada" : "lojas cadastradas"}
           </h2>
           <span>A–Z</span>
         </div>
@@ -76,7 +71,7 @@ export default function Lojas({
               <li key={s.id}>
                 <span className="row-main">
                   <span className="row-title">{s.name}</span>
-                  <span className="row-sub small">
+                  <span className="row-sub">
                     {storeTypes[s.type]} · {usage(storeUse(s, records))}
                   </span>
                 </span>
@@ -113,6 +108,16 @@ export default function Lojas({
           pode ser excluída, só editada.
         </p>
       </main>
+      <div className="footer-bar">
+        <button
+          type="button"
+          className="button primary"
+          onClick={() => setEditing({ store: emptyStore(), isNew: true })}
+        >
+          <Plus size={20} strokeWidth={2.4} aria-hidden="true" />
+          Nova loja
+        </button>
+      </div>
       {editing && (
         <StoreDialog
           key={editing.store.id}

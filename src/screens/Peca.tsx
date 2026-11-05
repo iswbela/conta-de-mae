@@ -1,5 +1,12 @@
-import { useState } from "react";
-import { Check, Clock, Pencil } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import {
+  Check,
+  Ellipsis,
+  Pencil,
+  Tag as TagIcon,
+  Trash2,
+  Undo2,
+} from "lucide-react";
 import { Gallery } from "../PhotoViews";
 import { type PhotoItem } from "../photos";
 import {
@@ -15,12 +22,31 @@ import {
   profit,
   shortDate,
   signed,
-  stale,
   today,
 } from "../domain";
-import { Confirm, Section, SubHeader, Tag } from "../ui";
-import { ago, days } from "../text";
+import { BackPill, Confirm, Section, Tag } from "../ui";
+import { days } from "../text";
 type Step = { label: string; detail: string; done: boolean; waiting?: boolean };
+type Fact = { label: string; note?: string; value: ReactNode; tone?: string };
+const when = (date: string, now: string) => {
+  const n = daysBetween(date, now);
+  return n <= 0 ? "hoje" : `há ${days(n)}`;
+};
+function Facts({ rows }: { rows: Fact[] }) {
+  return (
+    <dl className="card facts">
+      {rows.map((f) => (
+        <div key={f.label}>
+          <dt>
+            {f.label}
+            {f.note && <small>{f.note}</small>}
+          </dt>
+          <dd className={f.tone}>{f.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 export default function Peca({
   record,
   stores,
@@ -57,12 +83,14 @@ export default function Peca({
   const now = today();
   const sold = r.sale !== null;
   const result = profit(r);
+  const place = salePlace(r, stores);
+  const listed = listingPlaces(r, stores);
   const status = !sold
     ? r.reserved
-      ? { tone: "amber" as const, label: "Reservada" }
+      ? { tone: "neutral" as const, label: "À venda · reservada" }
       : { tone: "sage" as const, label: "À venda" }
     : r.received
-      ? { tone: "neutral" as const, label: "Vendida e paga" }
+      ? { tone: "sage" as const, label: "Vendida e paga" }
       : { tone: "amber" as const, label: "Vendida · falta receber" };
   const steps: Step[] = [
     { label: "Comprada", detail: shortDate(r.date), done: true },
@@ -74,51 +102,94 @@ export default function Peca({
         }
       : {
           label: "Vendida",
-          detail: `à venda ${ago(r.date, now)}`,
+          detail: `à venda ${when(r.date, now)}`,
           done: false,
-          waiting: stale(r, now),
+          waiting: true,
         },
     r.received
       ? { label: "Recebida", detail: shortDate(r.received), done: true }
       : sold
         ? {
             label: "Recebida",
-            detail: `esperando ${ago(r.saleDate, now)}`,
+            detail: `esperando ${when(r.saleDate, now)}`,
             done: false,
             waiting: true,
           }
-        : { label: "Recebida", detail: "—", done: false },
+        : { label: "Recebida", detail: "depois da venda", done: false },
   ];
   const situation = !sold
-    ? "Em que etapa a peça está. Ainda está à venda."
+    ? "Ainda está à venda."
     : r.received
-      ? "Em que etapa a peça está. Venda concluída e paga."
-      : "Em que etapa a peça está. Falta confirmar que o dinheiro chegou.";
+      ? "Venda concluída e paga."
+      : "Falta só confirmar que o dinheiro chegou.";
+  const values: Fact[] = [
+    {
+      label: "Valor de compra",
+      note: "com frete e reparos",
+      value: r.cost === null ? "Não informado" : money(r.cost),
+      tone: r.cost === null ? "muted" : undefined,
+    },
+  ];
+  if (r.listPrice != null)
+    values.push({
+      label: "Anunciada por",
+      value: money(r.listPrice),
+      tone: "muted",
+    });
+  if (sold)
+    values.push(
+      { label: "Vendida por", value: money(r.sale!) },
+      {
+        label: "Taxas",
+        note: place ? "descontos de " + place : undefined,
+        value: "− " + money(r.fees),
+        tone: "negative",
+      },
+      { label: "Você recebe", value: money(net(r)) },
+    );
   return (
     <>
-      <SubHeader
-        back={backLabel}
-        onBack={onBack}
-        action={
-          <button type="button" className="pill-button" onClick={onEdit}>
-            <Pencil size={16} aria-hidden="true" />
-            Editar
-          </button>
-        }
-      />
-      <main
-        className={"screen sub" + (sold && r.received ? "" : " with-footer")}
+      <Gallery
+        paths={r.photos ?? []}
+        owner={owner}
+        recordId={r.id}
+        onAdd={onAddPhotos}
+        onError={onPhotoError}
       >
-        <Gallery
-          paths={r.photos ?? []}
-          owner={owner}
-          recordId={r.id}
-          onAdd={onAddPhotos}
-          onError={onPhotoError}
-        />
+        <BackPill label={backLabel} onClick={onBack} />
+        <button type="button" className="pill edit" onClick={onEdit}>
+          <Pencil size={18} strokeWidth={2.2} aria-hidden="true" />
+          Editar
+        </button>
+      </Gallery>
+      <main
+        className={
+          "screen" + (sold && r.received ? " plain-end" : " with-footer")
+        }
+      >
+        {error && !confirm && (
+          <p className="alert" role="alert">
+            {error}
+          </p>
+        )}
         <div className="piece-title">
           <Tag tone={status.tone}>{status.label}</Tag>
           <h1>{r.name}</h1>
+          <p>
+            {sold ? (
+              <>
+                Vendida{place ? " em " + place : ""} por <b>{money(r.sale!)}</b>
+                , {when(r.saleDate, now)}.
+              </>
+            ) : r.listPrice != null ? (
+              <>
+                Anunciada por <b>{money(r.listPrice)}</b>, à venda{" "}
+                {when(r.date, now)}.
+              </>
+            ) : (
+              <>À venda {when(r.date, now)}.</>
+            )}
+          </p>
         </div>
         <Section id="sec-situacao" title="Situação" description={situation}>
           <ol className="steps card">
@@ -136,9 +207,9 @@ export default function Peca({
               >
                 <span className="dot" aria-hidden="true">
                   {s.done ? (
-                    <Check size={16} strokeWidth={3} />
+                    <Check size={18} strokeWidth={2.6} />
                   ) : s.waiting ? (
-                    <Clock size={16} strokeWidth={2.5} />
+                    <Ellipsis size={18} strokeWidth={2.6} />
                   ) : null}
                 </span>
                 <strong>{s.label}</strong>
@@ -152,120 +223,88 @@ export default function Peca({
           title="Valores"
           description={
             sold
-              ? "Quanto você pagou, por quanto vendeu e quanto sobrou para você."
+              ? "Quanto você pagou, vendeu e quanto sobrou."
               : r.listPrice != null
-                ? "Quanto você pagou e por quanto a peça está anunciada."
+                ? "Quanto você pagou e por quanto está anunciada."
                 : "Quanto você pagou pela peça."
           }
         >
-          <dl className="card inset facts">
-            <div>
-              <dt>
-                Valor de compra<small>com frete e reparos</small>
-              </dt>
-              <dd className="strong">
-                {r.cost === null ? "Não informado" : money(r.cost)}
-              </dd>
-            </div>
-            {r.listPrice != null && (
-              <div>
-                <dt className="muted">Anunciada por</dt>
-                <dd className="muted">{money(r.listPrice)}</dd>
+          <dl className="card facts values">
+            {values.map((f) => (
+              <div key={f.label}>
+                <dt>
+                  {f.label}
+                  {f.note && <small>{f.note}</small>}
+                </dt>
+                <dd className={"num-value " + (f.tone ?? "")}>{f.value}</dd>
               </div>
-            )}
+            ))}
             {sold && (
-              <>
-                <div>
-                  <dt>Vendida por</dt>
-                  <dd className="strong">{money(r.sale!)}</dd>
-                </div>
-                <div>
-                  <dt>
-                    Taxas descontadas
-                    {salePlace(r, stores) && (
-                      <small>descontos de {salePlace(r, stores)}</small>
-                    )}
-                  </dt>
-                  <dd>− {money(r.fees)}</dd>
-                </div>
-                <div>
-                  <dt>Você recebe</dt>
-                  <dd className="strong">{money(net(r))}</dd>
-                </div>
-                <div className="big">
-                  <dt>
-                    <strong>Lucro</strong>
-                    <small>você recebe − valor de compra</small>
-                  </dt>
-                  <dd
-                    className={
-                      result !== null && result < 0 ? "negative" : "positive"
-                    }
-                  >
-                    {result === null ? "Não calculado" : signed(result)}
-                  </dd>
-                </div>
-              </>
+              <div className="big">
+                <dt>
+                  <strong>Lucro</strong>
+                  <small>você recebe − valor de compra</small>
+                </dt>
+                <dd
+                  className={
+                    result === null
+                      ? "muted"
+                      : result < 0
+                        ? "negative"
+                        : "positive"
+                  }
+                >
+                  {result === null ? "Não calculado" : signed(result)}
+                </dd>
+              </div>
             )}
           </dl>
         </Section>
         {sold && (
           <Section id="sec-venda" title="Sobre a venda">
-            <dl className="card inset facts">
-              {listingPlaces(r, stores) && (
-                <div>
-                  <dt className="muted">Anunciada em</dt>
-                  <dd>{listingPlaces(r, stores)}</dd>
-                </div>
-              )}
-              <div>
-                <dt className="muted">Onde vendeu</dt>
-                <dd>{salePlace(r, stores) || "Não informado"}</dd>
-              </div>
-              <div>
-                <dt className="muted">Data da venda</dt>
-                <dd>{fullDate(r.saleDate)}</dd>
-              </div>
-              <div>
-                <dt className="muted">Recebimento</dt>
-                {r.received ? (
-                  <dd>Recebido em {fullDate(r.received)}</dd>
-                ) : (
-                  <dd className="negative strong">Ainda não recebido</dd>
-                )}
-              </div>
-            </dl>
+            <Facts
+              rows={[
+                ...(listed ? [{ label: "Onde anunciou", value: listed }] : []),
+                { label: "Onde vendeu", value: place || "Não informado" },
+                { label: "Data da venda", value: fullDate(r.saleDate) },
+                r.received
+                  ? {
+                      label: "Recebimento",
+                      value: "Recebido em " + fullDate(r.received),
+                    }
+                  : {
+                      label: "Recebimento",
+                      value: "Ainda não recebido",
+                      tone: "negative",
+                    },
+              ]}
+            />
           </Section>
         )}
-        {!sold && listingPlaces(r, stores) && (
+        {!sold && listed && (
           <Section id="sec-anuncio" title="Sobre o anúncio">
-            <dl className="card inset facts">
-              <div>
-                <dt className="muted">Anunciada em</dt>
-                <dd>{listingPlaces(r, stores)}</dd>
-              </div>
-            </dl>
+            <Facts rows={[{ label: "Onde anunciou", value: listed }]} />
           </Section>
         )}
         <Section id="sec-compra" title="Sobre a compra">
-          <dl className="card inset facts">
+          <dl className="card facts">
             <div>
-              <dt className="muted">Onde comprou</dt>
+              <dt>Onde comprou</dt>
               <dd>{purchasePlace(r, stores) || "Não informado"}</dd>
             </div>
             <div>
-              <dt className="muted">Data da compra</dt>
+              <dt>Data da compra</dt>
               <dd>{fullDate(r.date)}</dd>
             </div>
             {r.historical && (
               <div>
-                <dt className="muted">Peça que eu já tinha</dt>
+                <dt>Peça que eu já tinha</dt>
                 <dd>Não conta como saída</dd>
               </div>
             )}
             {r.notes && (
               <div className="block">
-                <dt className="muted">Observações</dt>
+                <dt>Observações</dt>
                 <dd>{r.notes}</dd>
               </div>
             )}
@@ -274,23 +313,29 @@ export default function Peca({
         <Section
           id="sec-corrigir"
           title="Corrigir um engano"
-          description="Use só se algo foi registrado errado. O estoque e o histórico são recalculados."
+          description={
+            sold
+              ? "As duas opções pedem confirmação antes."
+              : "Pede confirmação antes. O estoque e o histórico são recalculados."
+          }
         >
           <div className="stack-8">
             {sold && (
               <button
                 type="button"
-                className="button secondary"
+                className="button secondary fix"
                 onClick={() => setConfirm("undo")}
               >
-                Desfazer a venda (volta para À venda)
+                <Undo2 size={18} strokeWidth={2.2} aria-hidden="true" />
+                Desfazer a venda
               </button>
             )}
             <button
               type="button"
-              className="button danger"
+              className="button danger fix"
               onClick={() => setConfirm("delete")}
             >
+              <Trash2 size={18} strokeWidth={2.2} aria-hidden="true" />
               Excluir peça
             </button>
           </div>
@@ -299,6 +344,7 @@ export default function Peca({
       {!sold ? (
         <div className="footer-bar">
           <button type="button" className="button primary" onClick={onSell}>
+            <TagIcon size={20} strokeWidth={2.4} aria-hidden="true" />
             Registrar venda
           </button>
         </div>
@@ -310,6 +356,7 @@ export default function Peca({
               className="button primary"
               onClick={onReceive}
             >
+              <Check size={20} strokeWidth={2.6} aria-hidden="true" />
               Recebi os {money(net(r))}
             </button>
           </div>

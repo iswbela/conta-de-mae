@@ -1,9 +1,14 @@
 import { type ReactNode } from "react";
-import { ChevronRight, Clock, Settings } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  ChevronRight,
+  Clock,
+  Settings,
+} from "lucide-react";
 import {
   type Movement,
   type Record,
-  type Store,
   daysBetween,
   groupStock,
   inPeriod,
@@ -11,7 +16,6 @@ import {
   movementLabel,
   movements,
   net,
-  salePlace,
   shortDate,
   stale,
   summarize,
@@ -20,17 +24,19 @@ import {
 import { type Route } from "../navigation";
 import {
   type PeriodChoice,
+  Hero,
   MoneyRow,
-  PeriodButton,
+  MoreRow,
+  PeriodChips,
   PieceRow,
-  ScreenHeader,
   Section,
+  Thumb,
+  describePeriod,
 } from "../ui";
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
 export default function Resumo({
   records,
-  stores,
   period,
   onPeriod,
   go,
@@ -38,7 +44,6 @@ export default function Resumo({
   banner,
 }: {
   records: Record[];
-  stores: Store[];
   period: PeriodChoice;
   onPeriod: (p: PeriodChoice) => void;
   go: (r: Route) => void;
@@ -63,176 +68,201 @@ export default function Resumo({
     .filter((m) => inPeriod(m.date, period))
     .slice(0, 3);
   return (
-    <main className="screen">
-      <ScreenHeader
+    <>
+      <Hero
         title="Resumo"
-        description="Como está o seu negócio no período escolhido."
+        description="Como está o seu negócio no período."
         action={
           <button
             type="button"
-            className="icon-button round settings"
+            className="hero-icon"
             aria-label="Configurações: cópia de segurança e conta"
             onClick={() => go({ name: "configuracoes" })}
           >
             <Settings size={20} aria-hidden="true" />
           </button>
         }
-      />
-      <PeriodButton period={period} onChange={onPeriod} />
-      {banner}
-      <Section
-        id="sec-dinheiro"
-        title="Dinheiro"
-        description="Quanto entrou e saiu do seu caixa no período."
       >
-        <div className="card inset">
-          <div className="total-row">
+        <PeriodChips period={period} onChange={onPeriod} />
+        <div className="hero-total">
+          <span>Sobrou · {describePeriod(period, now)}</span>
+          <strong>{money(summary.income - summary.expense)}</strong>
+        </div>
+        <div className="hero-tiles two">
+          <div className="tile">
             <span>
-              Entrou<small>vendas recebidas e entradas avulsas</small>
+              <ArrowDownLeft
+                size={16}
+                strokeWidth={2.4}
+                color="#b9d3b3"
+                aria-hidden="true"
+              />
+              Entrou
             </span>
-            <strong className="positive">+ {money(summary.income)}</strong>
+            <strong>{money(summary.income)}</strong>
           </div>
-          <div className="total-row">
+          <div className="tile">
             <span>
-              Saiu<small>compras de peças e despesas</small>
+              <ArrowUpRight
+                size={16}
+                strokeWidth={2.4}
+                color="#e1c79c"
+                aria-hidden="true"
+              />
+              Saiu
             </span>
-            <strong>− {money(summary.expense)}</strong>
-          </div>
-          <div className="total-row big">
-            <span>Sobrou</span>
-            <strong>{money(summary.income - summary.expense)}</strong>
+            <strong>{money(summary.expense)}</strong>
           </div>
         </div>
-        {stock.pending.length > 0 && (
+      </Hero>
+      <main className="screen">
+        {banner}
+        {(stock.pending.length > 0 || oldest) && (
+          <Section
+            id="sec-atencao"
+            title="Precisa de atenção"
+            description="Coisas para resolver hoje."
+          >
+            <div className="attention">
+              {stock.pending.length > 0 && (
+                <button
+                  type="button"
+                  className="attention-card amber"
+                  onClick={() => go({ name: "estoque", section: "a-receber" })}
+                >
+                  <span className="attention-icon" aria-hidden="true">
+                    <Clock size={18} strokeWidth={2.2} />
+                  </span>
+                  <span className="attention-text">
+                    <span>Falta receber</span>
+                    <strong className="num-big">{money(owed)}</strong>
+                    <small>
+                      de {plural(stock.pending.length, "venda", "vendas")}
+                    </small>
+                  </span>
+                </button>
+              )}
+              {oldest && (
+                <button
+                  type="button"
+                  className="attention-card"
+                  onClick={() => go({ name: "peca", id: oldest.id })}
+                >
+                  <span className="attention-thumb">
+                    <Thumb photo={oldest.photos?.[0]} />
+                  </span>
+                  <span className="attention-text">
+                    <span className="warn">
+                      Parada há {daysBetween(oldest.date, now)} dias
+                    </span>
+                    <strong>{oldest.name}</strong>
+                    <small>
+                      {oldest.listPrice != null
+                        ? "anunciada por " + money(oldest.listPrice)
+                        : "sem preço anunciado"}
+                    </small>
+                  </span>
+                </button>
+              )}
+            </div>
+          </Section>
+        )}
+        <Section
+          id="sec-vendas"
+          title="Últimas vendas"
+          description={
+            sales.length
+              ? `${plural(sales.length, "venda", "vendas")} no período, com ${money(summary.profit)} de lucro.`
+              : "Nenhuma venda no período."
+          }
+        >
+          {sales.length > 0 && (
+            <div className="card">
+              {sales.slice(0, 3).map((r) => (
+                <PieceRow
+                  key={r.id}
+                  photo={r.photos?.[0]}
+                  tone="neutral"
+                  title={r.name}
+                  detail={
+                    r.received ? (
+                      shortDate(r.saleDate) + " · recebido"
+                    ) : (
+                      <span className="warn">
+                        {shortDate(r.saleDate)} · falta receber
+                      </span>
+                    )
+                  }
+                  end={<strong>{money(r.sale!)}</strong>}
+                  onOpen={() => go({ name: "peca", id: r.id })}
+                />
+              ))}
+              <MoreRow
+                label="Ver todas as vendas"
+                onClick={() => go({ name: "estoque", section: "vendidas" })}
+              />
+            </div>
+          )}
+          {summary.unknown > 0 && (
+            <p className="footnote">
+              {plural(summary.unknown, "venda", "vendas")} sem valor de compra
+              {summary.unknown === 1 ? " ficou" : " ficaram"} fora do lucro.
+            </p>
+          )}
+        </Section>
+        <Section
+          id="sec-estoque"
+          title="Estoque"
+          description="O que está à venda agora."
+        >
           <button
             type="button"
-            className="owed-link"
-            onClick={() => go({ name: "estoque", section: "a-receber" })}
+            className="stock-card"
+            onClick={() => go({ name: "estoque" })}
           >
             <span>
-              <strong>Falta receber {money(owed)}</strong>
+              <strong>{plural(stock.forSale.length, "peça", "peças")}</strong>
               <small>
-                de {plural(stock.pending.length, "venda", "vendas")} que ainda
-                não {stock.pending.length === 1 ? "foi paga" : "foram pagas"}
+                {listed > 0
+                  ? `somam ${money(listed)} anunciados`
+                  : stock.forSale.length
+                    ? "sem preço anunciado"
+                    : "nenhuma peça à venda"}
               </small>
             </span>
-            <ChevronRight size={18} aria-hidden="true" />
+            <span className="stock-go" aria-hidden="true">
+              <ChevronRight size={20} strokeWidth={2.2} />
+            </span>
           </button>
-        )}
-      </Section>
-      <Section
-        id="sec-vendas"
-        title="Últimas vendas"
-        description={
-          sales.length
-            ? `${plural(sales.length, "venda", "vendas")} no período, com ${money(summary.profit)} de lucro.`
-            : "Nenhuma venda no período."
-        }
-      >
-        {sales.length > 0 && (
-          <div className="card">
-            {sales.slice(0, 3).map((r) => (
-              <PieceRow
-                key={r.id}
-                photo={r.photos?.[0]}
-                tone="neutral"
-                title={r.name}
-                detail={
-                  shortDate(r.saleDate) +
-                  (salePlace(r, stores) ? " · " + salePlace(r, stores) : "")
-                }
-                end={
-                  <>
-                    <strong>{money(r.sale!)}</strong>
-                    {r.received ? (
-                      <small className="ok">recebido</small>
-                    ) : (
-                      <small className="warn">falta receber</small>
-                    )}
-                  </>
-                }
-                onOpen={() => go({ name: "peca", id: r.id })}
+        </Section>
+        <Section
+          id="sec-mov"
+          title="Movimentações"
+          description="Os últimos lançamentos."
+        >
+          {recent.length > 0 ? (
+            <div className="card">
+              {recent.map((m) => (
+                <MoneyRow
+                  key={m.id}
+                  title={m.title}
+                  detail={movementLabel[m.type] + " · " + shortDate(m.date)}
+                  value={m.value}
+                  onOpen={() => onOpenMovement(m)}
+                />
+              ))}
+              <MoreRow
+                label="Ver todas as movimentações"
+                onClick={() => go({ name: "movimentacoes" })}
               />
-            ))}
-          </div>
-        )}
-        {summary.unknown > 0 && (
-          <p className="footnote">
-            {plural(summary.unknown, "venda", "vendas")} sem valor de compra
-            {summary.unknown === 1 ? " ficou" : " ficaram"} fora do lucro.
-          </p>
-        )}
-        <button
-          type="button"
-          className="more-link"
-          onClick={() => go({ name: "estoque", section: "vendidas" })}
-        >
-          Ver todas as vendas
-        </button>
-      </Section>
-      <Section
-        id="sec-estoque"
-        title="Estoque"
-        description="Peças que ainda estão com você, esperando venda."
-      >
-        <button
-          type="button"
-          className="stock-card"
-          onClick={() => go({ name: "estoque" })}
-        >
-          <span className="stock-count">
-            <span>
-              <strong>{stock.forSale.length}</strong>
-              {stock.forSale.length === 1 ? "peça à venda" : "peças à venda"}
-            </span>
-            <ChevronRight size={18} aria-hidden="true" />
-          </span>
-          {listed > 0 && (
-            <span className="stock-sum">
-              Somando os anúncios: <strong>{money(listed)}</strong>
-            </span>
+            </div>
+          ) : (
+            <div className="card">
+              <p className="empty">Nada entrou ou saiu no período.</p>
+            </div>
           )}
-          {oldest && (
-            <span className="stock-alert">
-              <Clock size={18} aria-hidden="true" />
-              <span>
-                <strong>{oldest.name}</strong> está parada há{" "}
-                {daysBetween(oldest.date, now)} dias
-              </span>
-            </span>
-          )}
-        </button>
-      </Section>
-      <Section
-        id="sec-mov"
-        title="Movimentações"
-        description="Os últimos registros de dinheiro que entrou ou saiu."
-      >
-        {recent.length > 0 ? (
-          <div className="card inset">
-            {recent.map((m) => (
-              <MoneyRow
-                key={m.id}
-                title={m.title}
-                detail={shortDate(m.date) + " · " + movementLabel[m.type]}
-                value={m.value}
-                onOpen={() => onOpenMovement(m)}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="card">
-            <p className="empty">Nada entrou ou saiu no período.</p>
-          </div>
-        )}
-        <button
-          type="button"
-          className="more-link"
-          onClick={() => go({ name: "movimentacoes" })}
-        >
-          Ver todas as movimentações
-        </button>
-      </Section>
-    </main>
+        </Section>
+      </main>
+    </>
   );
 }
