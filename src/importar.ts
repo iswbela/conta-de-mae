@@ -152,12 +152,6 @@ export async function importPiece(site: ImportSite, link: string) {
   if (!response.ok) throw await failure(response);
   return (await response.json()) as Imported;
 }
-// Baixa uma foto do anúncio pelo servidor do app.
-export async function importPhoto(url: string) {
-  const response = await fetch(`/api/importar?foto=${encodeURIComponent(url)}`);
-  if (!response.ok) throw await failure(response);
-  return response.blob();
-}
 // Anúncios ativos do perfil, lidos pelo servidor do app.
 export async function importProfile(handle: string) {
   const response = await fetch(

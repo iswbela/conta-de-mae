@@ -55,6 +55,7 @@ import {
   PhotoContext,
   cloudPhotos,
   demoPhotos,
+  removePhotos,
   syncPhotos,
 } from "./photos";
 const empty = (): Record => ({
@@ -566,9 +567,7 @@ export default function App() {
             const ok = await save(r, remove);
             // Sem a peça, as fotos dela não têm mais uso.
             if (ok && remove && photos)
-              await Promise.allSettled(
-                (piece.photos ?? []).map((path) => photos.remove(path)),
-              );
+              await removePhotos(photos, piece.photos ?? []);
             return ok;
           }}
           onDeleted={() => go({ name: lastTab }, true)}
@@ -711,7 +710,6 @@ export default function App() {
             handle={enjoei}
             records={records}
             stores={stores}
-            owner={photoOwner}
             saveError={error}
             onSaveHandle={saveEnjoei}
             onSaveStore={saveStore}

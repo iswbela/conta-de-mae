@@ -441,8 +441,6 @@ export default function EditarPeca({
       </form>
       {importing && (
         <ImportDialog
-          owner={owner}
-          recordId={record.id}
           room={MAX_PHOTOS - photos.length}
           onImport={applyImport}
           onClose={() => setImporting(false)}

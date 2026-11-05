@@ -1,13 +1,8 @@
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import Dialog from "./Dialog";
-import {
-  type ImportSite,
-  importPhoto,
-  importPiece,
-  importSites,
-} from "./importar";
-import { type PhotoItem, compress, photoPath, usePhotos } from "./photos";
+import { type ImportSite, importPiece, importSites } from "./importar";
+import { type PhotoItem, enjoeiPhotoRef } from "./photos";
 export type ImportResult = {
   site: ImportSite;
   id: string;
@@ -16,21 +11,17 @@ export type ImportResult = {
   photos: PhotoItem[];
   missing: number;
 };
-// Escolhe o site, recebe o link e devolve título, preço e fotos já reduzidas.
+// Escolhe o site, recebe o link e devolve título, preço e as fotos, que
+// continuam no site do anúncio.
 export default function ImportDialog({
-  owner,
-  recordId,
   room,
   onImport,
   onClose,
 }: {
-  owner: string | null;
-  recordId: string;
   room: number;
   onImport: (result: ImportResult) => void;
   onClose: () => void;
 }) {
-  const photos = usePhotos();
   const [site, setSite] = useState<ImportSite | null>(null),
     [link, setLink] = useState(""),
     [step, setStep] = useState(""),
@@ -74,21 +65,11 @@ export default function ImportDialog({
             try {
               setStep("Buscando o anúncio…");
               const found = await importPiece(site, link.trim());
-              const wanted = photos ? found.photos.slice(0, room) : [];
-              const items: PhotoItem[] = [];
-              for (const [i, url] of wanted.entries()) {
-                setStep(`Trazendo foto ${i + 1} de ${wanted.length}…`);
-                try {
-                  const blob = await compress(await importPhoto(url));
-                  items.push({
-                    path: photoPath(owner, recordId),
-                    blob,
-                    preview: URL.createObjectURL(blob),
-                  });
-                } catch {
-                  // Segue com as outras; a tela avisa quantas faltaram.
-                }
-              }
+              const wanted = found.photos.slice(0, room);
+              const items: PhotoItem[] = wanted
+                .map(enjoeiPhotoRef)
+                .filter((path): path is string => path !== null)
+                .map((path) => ({ path }));
               onImport({
                 site,
                 id: found.id,
@@ -122,12 +103,6 @@ export default function ImportDialog({
                 mensagem inteira.
               </span>
             </label>
-            {!photos && (
-              <p className="footnote">
-                As fotos ficam de fora até o armazenamento do Firebase estar
-                configurado.
-              </p>
-            )}
             {problem && (
               <p className="alert" role="alert">
                 {problem}

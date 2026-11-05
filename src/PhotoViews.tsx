@@ -187,8 +187,8 @@ export function PhotoEditor({
       </div>
       {!photos && (
         <p className="footnote">
-          As fotos ficam disponíveis quando o armazenamento do Firebase estiver
-          configurado.
+          Para adicionar fotos do aparelho, o armazenamento do Firebase precisa
+          estar configurado. As fotos trazidas do Enjoei aparecem mesmo assim.
         </p>
       )}
     </>

@@ -6,6 +6,7 @@ import {
   uploadBytes,
 } from "firebase/storage";
 import { storage } from "./firebase";
+import { ENJOEI_PHOTOS } from "./importar";
 export const MAX_PHOTOS = 4;
 // Alvo da compressão no aparelho; as regras do Storage aceitam até 300 KB.
 export const MAX_BYTES = 200 * 1024;
@@ -46,6 +47,20 @@ export async function compress(file: Blob): Promise<Blob> {
   }
   throw Error("Não foi possível reduzir esta foto. Tente outra.");
 }
+// Foto que continua no Enjoei: a peça guarda só a referência, sem cópia no
+// Storage. Ex.: "enjoei/vestido-123/1200xN/czM6Ly9w".
+const ENJOEI_REF = "enjoei/";
+export const isEnjoeiPhoto = (path: string) => path.startsWith(ENJOEI_REF);
+export function enjoeiPhotoRef(url: string) {
+  if (!url.startsWith(ENJOEI_PHOTOS)) return null;
+  const ref = ENJOEI_REF + url.slice(ENJOEI_PHOTOS.length);
+  return /^[a-zA-Z0-9/_-]{1,300}$/.test(ref) ? ref : null;
+}
+// Só as fotos guardadas no app podem ser apagadas; as do Enjoei ficam lá.
+export const removePhotos = (photos: PhotoStore, paths: string[]) =>
+  Promise.allSettled(
+    paths.filter((p) => !isEnjoeiPhoto(p)).map((p) => photos.remove(p)),
+  );
 export type PhotoStore = {
   upload: (path: string, blob: Blob) => Promise<void>;
   url: (path: string) => Promise<string>;
@@ -101,9 +116,13 @@ const urls = new Map<string, Promise<string>>();
 export function usePhotoUrl(path: string | undefined) {
   const photos = usePhotos();
   const [url, setUrl] = useState("");
+  const linked =
+    path && isEnjoeiPhoto(path)
+      ? ENJOEI_PHOTOS + path.slice(ENJOEI_REF.length)
+      : "";
   useEffect(() => {
     setUrl("");
-    if (!path || !photos) return;
+    if (!path || linked || !photos) return;
     let alive = true;
     if (!urls.has(path)) urls.set(path, photos.url(path));
     urls.get(path)!.then(
@@ -113,8 +132,8 @@ export function usePhotoUrl(path: string | undefined) {
     return () => {
       alive = false;
     };
-  }, [path, photos]);
-  return url;
+  }, [path, linked, photos]);
+  return linked || url;
 }
 // Envia as novas, grava o registro e só então apaga as que saíram.
 export async function syncPhotos(
@@ -126,7 +145,7 @@ export async function syncPhotos(
   for (const p of pending) await photos.upload(p.path, p.blob);
   const ok = await save();
   const leftovers = ok ? removed : pending.map((p) => p.path);
-  await Promise.allSettled(leftovers.map((path) => photos.remove(path)));
+  await removePhotos(photos, leftovers);
   if (ok) for (const path of removed) urls.delete(path);
   return ok;
 }

@@ -247,7 +247,14 @@ describe("anúncio", () => {
   it("preço anunciado não gera movimentação", () =>
     expect(movements([{ ...piece, listPrice: 9990 }])).toHaveLength(1));
 });
-import { fitSize, photoPath, MAX_PHOTOS } from "./photos";
+import {
+  type PhotoStore,
+  enjoeiPhotoRef,
+  fitSize,
+  photoPath,
+  removePhotos,
+  MAX_PHOTOS,
+} from "./photos";
 describe("fotos", () => {
   it("aceita até quatro caminhos de foto", () => {
     const photos = ["users/u1/photos/test-1/a.jpg", "demo/test-1/b.jpg"];
@@ -270,5 +277,24 @@ describe("fotos", () => {
       /^users\/u1\/photos\/test-1\/[a-f0-9-]+\.jpg$/,
     );
     expect(photoPath(null, "test-1")).toMatch(/^demo\/test-1\//);
+  });
+  it("foto do Enjoei vira referência válida, sem cópia no Storage", () => {
+    const ref = enjoeiPhotoRef(
+      "https://photos.enjoei.com.br/tenis-jordan-113952112/1200xN/czM6Ly9wa",
+    );
+    expect(ref).toBe("enjoei/tenis-jordan-113952112/1200xN/czM6Ly9wa");
+    expect(() => validateRecord({ ...piece, photos: [ref!] })).not.toThrow();
+    expect(enjoeiPhotoRef("https://exemplo.com/a.jpg")).toBeNull();
+    expect(
+      enjoeiPhotoRef("https://photos.enjoei.com.br/a/1200xN/b?c=d"),
+    ).toBeNull();
+  });
+  it("apagar fotos não alcança as que estão no Enjoei", async () => {
+    const removed: string[] = [];
+    const store = {
+      remove: async (path: string) => void removed.push(path),
+    } as PhotoStore;
+    await removePhotos(store, ["enjoei/a/1200xN/b", "users/u1/photos/x/y.jpg"]);
+    expect(removed).toEqual(["users/u1/photos/x/y.jpg"]);
   });
 });

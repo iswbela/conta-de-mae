@@ -12,7 +12,6 @@ import {
   type Listing,
   BAD_HANDLE,
   enjoeiHandle,
-  importPhoto,
   importPiece,
   importProfile,
   importSites,
@@ -28,13 +27,7 @@ import {
   unlinkRecord,
 } from "./enjoeiSync";
 import { createSale } from "./records";
-import {
-  type PhotoItem,
-  MAX_PHOTOS,
-  compress,
-  photoPath,
-  usePhotos,
-} from "./photos";
+import { type PhotoItem, MAX_PHOTOS, enjoeiPhotoRef } from "./photos";
 import { DateChoice, MoneyField, Thumb } from "./ui";
 type Step =
   | { name: "handle" }
@@ -52,7 +45,6 @@ export default function EnjoeiSyncDialog({
   handle,
   records,
   stores,
-  owner,
   saveError,
   onSaveHandle,
   onSaveStore,
@@ -62,7 +54,6 @@ export default function EnjoeiSyncDialog({
   handle: string;
   records: Record[];
   stores: Store[];
-  owner: string | null;
   saveError: string;
   onSaveHandle: (handle: string) => Promise<boolean>;
   onSaveStore: (s: Store) => Promise<boolean>;
@@ -73,7 +64,6 @@ export default function EnjoeiSyncDialog({
   ) => Promise<boolean>;
   onClose: () => void;
 }) {
-  const photos = usePhotos();
   const [step, setStep] = useState<Step>(
       handle ? { name: "loading" } : { name: "handle" },
     ),
@@ -136,9 +126,7 @@ export default function EnjoeiSyncDialog({
         text: `Vinculando peça ${++n} de ${total}…`,
       });
       const base = latest(record);
-      const items = base.photos?.length
-        ? []
-        : await listingPhotos(listing, base.id);
+      const items = base.photos?.length ? [] : await listingPhotos(listing);
       const linked = linkRecord(
         base,
         listing,
@@ -158,7 +146,7 @@ export default function EnjoeiSyncDialog({
       });
       const base = latest(record);
       if (base.photos?.length) continue;
-      const items = await listingPhotos(listing, base.id);
+      const items = await listingPhotos(listing);
       if (!items.length) {
         count("noPhoto");
         continue;
@@ -174,7 +162,7 @@ export default function EnjoeiSyncDialog({
         text: `Trazendo peça ${++n} de ${total}…`,
       });
       const id = crypto.randomUUID();
-      const items = await listingPhotos(listing, id);
+      const items = await listingPhotos(listing);
       const record = recordFromListing(
         listing,
         storeId,
@@ -188,31 +176,25 @@ export default function EnjoeiSyncDialog({
     }
     setStep({ name: "done" });
   }
-  // Fotos do anúncio, comprimidas e prontas para subir. Se o anúncio
-  // completo falhar, fica ao menos a foto de capa da lista.
-  async function listingPhotos(listing: Listing, id: string) {
-    if (!photos) return [];
+  // Fotos do anúncio, que continuam no Enjoei: a peça guarda só a
+  // referência. Se o anúncio completo falhar, fica ao menos a foto de capa.
+  async function listingPhotos(listing: Listing): Promise<PhotoItem[]> {
     let urls: string[] = [];
     try {
       const found = await importPiece(
         importSites[0],
         `https://www.enjoei.com.br/p/${listing.slug}`,
       );
-      urls = found.photos.slice(0, MAX_PHOTOS);
+      urls = found.photos;
     } catch {
       // Segue com a capa, se houver.
     }
     if (!urls.length && listing.photo) urls = [listing.photo];
-    const items: PhotoItem[] = [];
-    for (const url of urls) {
-      try {
-        const blob = await compress(await importPhoto(url));
-        items.push({ path: photoPath(owner, id), blob });
-      } catch {
-        // Sem esta foto; as outras seguem.
-      }
-    }
-    return items;
+    return urls
+      .map(enjoeiPhotoRef)
+      .filter((path): path is string => path !== null)
+      .slice(0, MAX_PHOTOS)
+      .map((path) => ({ path }));
   }
   const working = busy || step.name === "loading" || step.name === "adding";
   let body;
