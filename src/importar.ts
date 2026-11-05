@@ -52,7 +52,14 @@ export type Listing = {
   slug: string;
   title: string;
   price: number | null;
+  // Foto de capa, usada se o anúncio completo não trouxer as fotos.
+  photo?: string;
 };
+// Endereço da foto no Enjoei a partir do código que a página do anúncio usa.
+const photoUrl = (path: string, id: unknown) =>
+  typeof id === "string" && /^[\w-]+$/.test(id)
+    ? `${ENJOEI_PHOTOS}${path}/1200xN/${id}`
+    : null;
 const reais = (n: unknown) =>
   typeof n === "number" && n > 0 ? Math.round(n * 100) : null;
 // Lê uma página da busca de produtos da loja (enjusearch).
@@ -69,6 +76,7 @@ export function parseListings(data: unknown) {
                   id?: unknown;
                   path?: unknown;
                   title?: { name?: unknown };
+                  photo?: { image_public_id?: unknown };
                   price?: { current?: unknown; original?: unknown };
                 };
               }[];
@@ -86,12 +94,15 @@ export function parseListings(data: unknown) {
     if (!/^\d{1,20}$/.test(id)) continue;
     const slug = typeof node?.path === "string" ? node.path : id;
     const name = node?.title?.name;
+    const path = /^[a-z0-9-]+$/i.test(slug) ? slug : id;
+    const photo = photoUrl(path, node?.photo?.image_public_id);
     listings.push({
       id,
-      slug: /^[a-z0-9-]+$/i.test(slug) ? slug : id,
+      slug: path,
       title:
         typeof name === "string" ? firstUpper(name.trim()).slice(0, 120) : "",
       price: reais(node?.price?.current) ?? reais(node?.price?.original),
+      ...(photo && { photo }),
     });
   }
   const last = products.edges.at(-1)?.cursor;
@@ -116,8 +127,8 @@ export function parseEnjoei(data: unknown, slug: string): Imported {
       : slug;
   const photos = Array.isArray(d.photos)
     ? d.photos
-        .filter((p): p is string => typeof p === "string" && /^[\w-]+$/.test(p))
-        .map((p) => `${ENJOEI_PHOTOS}${path}/1200xN/${p}`)
+        .map((p) => photoUrl(path, p))
+        .filter((p): p is string => p !== null)
     : [];
   if (!title && price === null && !photos.length)
     throw Error("O anúncio veio vazio. Confira o link.");

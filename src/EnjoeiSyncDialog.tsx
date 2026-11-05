@@ -24,10 +24,17 @@ import {
   linkRecord,
   planSync,
   recordFromListing,
+  syncWork,
   unlinkRecord,
 } from "./enjoeiSync";
 import { createSale } from "./records";
-import { type PhotoItem, compress, photoPath, usePhotos } from "./photos";
+import {
+  type PhotoItem,
+  MAX_PHOTOS,
+  compress,
+  photoPath,
+  usePhotos,
+} from "./photos";
 import { DateChoice, MoneyField, Thumb } from "./ui";
 type Step =
   | { name: "handle" }
@@ -80,8 +87,10 @@ export default function EnjoeiSyncDialog({
       removed: 0,
       added: 0,
       linked: 0,
+      photos: 0,
       later: 0,
       failed: 0,
+      noPhoto: 0,
     });
   const count = (key: keyof typeof done) =>
     setDone((d) => ({ ...d, [key]: d[key] + 1 }));
@@ -95,8 +104,7 @@ export default function EnjoeiSyncDialog({
       const { listings } = await importProfile(nick);
       const plan = planSync(records, listings);
       let store = enjoeiStore(stores);
-      const work = plan.gone.length + plan.matched.length + plan.fresh.length;
-      if (!store && work) {
+      if (!store && syncWork(plan)) {
         if (!(await onSaveStore(ENJOEI_STORE)))
           throw Error("Não foi possível criar a loja Enjoei. Tente de novo.");
         store = ENJOEI_STORE;
@@ -115,9 +123,11 @@ export default function EnjoeiSyncDialog({
     if (index < plan.gone.length) setStep({ name: "gone", plan, index });
     else void add(plan);
   };
-  // Vincula as peças de mesmo nome e cadastra os anúncios novos.
+  // Vincula as peças de mesmo nome, completa as fotos que faltam e cadastra
+  // os anúncios novos.
   async function add(plan: SyncPlan) {
-    const total = plan.matched.length + plan.fresh.length;
+    const total =
+      plan.matched.length + plan.photoless.length + plan.fresh.length;
     let n = 0;
     for (const { record, listing } of plan.matched) {
       setStep({
@@ -126,8 +136,35 @@ export default function EnjoeiSyncDialog({
         text: `Vinculando peça ${++n} de ${total}…`,
       });
       const base = latest(record);
-      if (await onSave(linkRecord(base, listing, storeId), base, []))
+      const items = base.photos?.length
+        ? []
+        : await listingPhotos(listing, base.id);
+      const linked = linkRecord(
+        base,
+        listing,
+        storeId,
+        items.map((p) => p.path),
+      );
+      if (await onSave(linked, base, items)) {
         count("linked");
+        if (!linked.photos?.length) count("noPhoto");
+      } else count("failed");
+    }
+    for (const { record, listing } of plan.photoless) {
+      setStep({
+        name: "adding",
+        plan,
+        text: `Buscando fotos da peça ${++n} de ${total}…`,
+      });
+      const base = latest(record);
+      if (base.photos?.length) continue;
+      const items = await listingPhotos(listing, base.id);
+      if (!items.length) {
+        count("noPhoto");
+        continue;
+      }
+      const photos = items.map((p) => p.path);
+      if (await onSave({ ...base, photos }, base, items)) count("photos");
       else count("failed");
     }
     for (const listing of plan.fresh) {
@@ -144,29 +181,36 @@ export default function EnjoeiSyncDialog({
         id,
         items.map((p) => p.path),
       );
-      if (await onSave(record, undefined, items)) count("added");
-      else count("failed");
+      if (await onSave(record, undefined, items)) {
+        count("added");
+        if (!items.length) count("noPhoto");
+      } else count("failed");
     }
     setStep({ name: "done" });
   }
+  // Fotos do anúncio, comprimidas e prontas para subir. Se o anúncio
+  // completo falhar, fica ao menos a foto de capa da lista.
   async function listingPhotos(listing: Listing, id: string) {
     if (!photos) return [];
-    const items: PhotoItem[] = [];
+    let urls: string[] = [];
     try {
       const found = await importPiece(
         importSites[0],
         `https://www.enjoei.com.br/p/${listing.slug}`,
       );
-      for (const url of found.photos.slice(0, 4)) {
-        try {
-          const blob = await compress(await importPhoto(url));
-          items.push({ path: photoPath(owner, id), blob });
-        } catch {
-          // Sem esta foto; as outras seguem.
-        }
-      }
+      urls = found.photos.slice(0, MAX_PHOTOS);
     } catch {
-      // Sem fotos; a peça entra mesmo assim.
+      // Segue com a capa, se houver.
+    }
+    if (!urls.length && listing.photo) urls = [listing.photo];
+    const items: PhotoItem[] = [];
+    for (const url of urls) {
+      try {
+        const blob = await compress(await importPhoto(url));
+        items.push({ path: photoPath(owner, id), blob });
+      } catch {
+        // Sem esta foto; as outras seguem.
+      }
     }
     return items;
   }
@@ -234,7 +278,7 @@ export default function EnjoeiSyncDialog({
       break;
     case "summary": {
       const { plan, total } = step;
-      const work = plan.gone.length + plan.matched.length + plan.fresh.length;
+      const work = syncWork(plan);
       body = (
         <>
           <ul className="sync-summary">
@@ -264,6 +308,14 @@ export default function EnjoeiSyncDialog({
                 {plan.matched.length === 1
                   ? "peça já cadastrada com o mesmo nome fica vinculada ao anúncio."
                   : "peças já cadastradas com o mesmo nome ficam vinculadas aos anúncios."}
+              </li>
+            )}
+            {plan.photoless.length > 0 && (
+              <li>
+                <strong>{plan.photoless.length}</strong>
+                {plan.photoless.length === 1
+                  ? "peça já trazida está sem foto e recebe as fotos do anúncio."
+                  : "peças já trazidas estão sem foto e recebem as fotos dos anúncios."}
               </li>
             )}
           </ul>
@@ -369,6 +421,8 @@ export default function EnjoeiSyncDialog({
         done.added && plural(done.added, "peça nova", "peças novas"),
         done.linked &&
           plural(done.linked, "peça vinculada", "peças vinculadas"),
+        done.photos &&
+          plural(done.photos, "peça ganhou fotos", "peças ganharam fotos"),
         done.later &&
           plural(
             done.later,
@@ -389,6 +443,17 @@ export default function EnjoeiSyncDialog({
                 "peças não puderam ser salvas",
               )}
               . {saveError} Atualize de novo para tentar outra vez.
+            </p>
+          )}
+          {done.noPhoto > 0 && (
+            <p className="footnote">
+              {plural(
+                done.noPhoto,
+                "peça ficou sem foto",
+                "peças ficaram sem foto",
+              )}{" "}
+              porque o Enjoei não entregou as imagens agora. Atualize de novo
+              mais tarde para tentar outra vez.
             </p>
           )}
           {done.sold > 0 && (

@@ -71,7 +71,16 @@ describe("lista de anúncios", () => {
                     id: "113952112",
                     path: "tenis-jordan-113952112",
                     title: { name: "tênis jordan" },
+                    photo: { image_public_id: "czM6Ly9wa" },
                     price: { original: 300, current: 250 },
+                  },
+                },
+                {
+                  cursor: "c1b",
+                  node: {
+                    id: "5",
+                    path: "bolsa-5",
+                    photo: { image_public_id: "../../x" },
                   },
                 },
                 { cursor: "c2", node: { id: "x" } },
@@ -87,7 +96,11 @@ describe("lista de anúncios", () => {
         slug: "tenis-jordan-113952112",
         title: "Tênis jordan",
         price: 25000,
+        photo:
+          "https://photos.enjoei.com.br/tenis-jordan-113952112/1200xN/czM6Ly9wa",
       },
+      // Código de foto estranho fica de fora.
+      { id: "5", slug: "bolsa-5", title: "", price: null },
     ]);
     expect(cursor).toBe("c2");
     expect(() => parseListings({})).toThrow();
@@ -178,6 +191,18 @@ describe("comparação com o estoque", () => {
       ["c", "3"],
     ]);
     expect(plan.fresh.map((l) => l.id)).toEqual(["9"]);
+    // "a" e "d" estão ativas no Enjoei e sem foto: recebem as do anúncio.
+    expect(plan.photoless.map((m) => [m.record.id, m.listing.id])).toEqual([
+      ["a", "1"],
+      ["d", "4"],
+    ]);
+  });
+  it("peça vinculada com foto não volta a buscar fotos", () => {
+    const plan = planSync(
+      [piece("a", { enjoeiId: "1", photos: ["users/u/photos/a/f.jpg"] })],
+      [listing("1")],
+    );
+    expect(plan.photoless).toEqual([]);
   });
   it("peça nova entra sem custo, sem marcar que já tinha, e é válida", () => {
     const r = recordFromListing(listing("9"), "m-enjoei", "novo-1", []);
@@ -201,6 +226,16 @@ describe("comparação com o estoque", () => {
       listPrice: 3000,
       listingStoreIds: ["loja", "m-enjoei"],
     });
+    expect("photos" in linked).toBe(false);
+    const withPhotos = linkRecord(piece("c"), listing("3"), "m", ["p.jpg"]);
+    expect(withPhotos.photos).toEqual(["p.jpg"]);
+    const kept = linkRecord(
+      piece("c", { photos: ["minha.jpg"] }),
+      listing("3"),
+      "m",
+      ["p.jpg"],
+    );
+    expect(kept.photos).toEqual(["minha.jpg"]);
     const removed = unlinkRecord(linked, "m-enjoei");
     expect("enjoeiId" in removed).toBe(false);
     expect(removed.listingStoreIds).toEqual(["loja"]);
