@@ -53,8 +53,8 @@ export const linkRecord = (
   listPrice: r.listPrice ?? listing.price,
   listingStoreIds: withStore(r.listingStoreIds, storeId),
 });
-// Peça nova vinda do Enjoei. Entra como "Peça que eu já tinha": o custo
-// fica em branco e não gera saída de caixa inventada.
+// Peça nova vinda do Enjoei. O custo fica em branco até ser informado e,
+// enquanto isso, não gera saída de caixa inventada.
 export const recordFromListing = (
   listing: Listing,
   storeId: string,
@@ -68,7 +68,7 @@ export const recordFromListing = (
   date: today(),
   origin: "",
   notes: "",
-  historical: true,
+  historical: false,
   reserved: false,
   sale: null,
   fees: 0,

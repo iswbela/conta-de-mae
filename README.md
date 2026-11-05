@@ -24,7 +24,7 @@ Node.js 22.12+ ou 24+. Instale com `npm install` e inicie com `npm run dev`.
 - Importação de anúncio na tela de nova peça: "Importar de um anúncio", escolha do site (por enquanto, Enjoei) e colagem do link, sozinho ou na mensagem de compartilhar. O formulário recebe o título, o preço de venda do anúncio como preço anunciado e até 4 fotos, já reduzidas, sem sair da tela; se houver uma loja cadastrada com o nome do site, ela entra nos lugares de anúncio. Nada é gravado até tocar em "Cadastrar peça".
 - "Atualizar do Enjoei" no Estoque, a partir do @ do perfil (informado no cadastro por e-mail, em Configurações ou no próprio painel; aceita "@nome", "nome" ou o endereço do perfil). O app lê os anúncios ativos e compara com as peças à venda vinculadas a um anúncio:
   - peça cujo anúncio sumiu: pergunta, uma por vez, se foi vendida (quanto pagou, por quanto vendeu, taxas opcionais e quando; a venda fica em "Falta receber"), se o anúncio foi retirado (a peça continua no estoque, sem o vínculo) ou se a decisão fica para depois;
-  - anúncio novo: vira peça com título, preço e até 4 fotos, como "Peça que eu já tinha", sem valor de compra e sem saída de caixa; peça à venda sem vínculo e com o mesmo nome só é vinculada, sem duplicar;
+  - anúncio novo: vira peça com título, preço e até 4 fotos, sem valor de compra e, enquanto ele não for informado, sem saída de caixa; peça à venda sem vínculo e com o mesmo nome só é vinculada, sem duplicar;
   - a loja "Enjoei" é criada se ainda não existir e entra como lugar de anúncio e de venda. Peças importadas por link também ficam vinculadas.
 - Até 4 fotos por peça, reduzidas no aparelho para no máximo 1280 px e cerca de 200 KB antes do envio. Na conta real ficam no Firebase Storage; na demonstração, no IndexedDB do navegador. A primeira foto aparece nas listas.
 - Na primeira abertura após a atualização, os textos de origem e canal já registrados viram lojas vinculadas às peças; os textos continuam guardados.
@@ -37,7 +37,7 @@ A demonstração grava somente nas chaves `conta-mae-demo` (registros) e `conta-
 
 ## Regras financeiras
 
-Valores são centavos inteiros. Compra gera saída uma vez; venda só gera entrada quando recebida. O recebimento é líquido das taxas e custos descontados. O custo de aquisição deve incluir frete de compra e reparos. Estoque antigo não gera saída de caixa. Resultado das vendas usa a data da venda; caixa usa a data do recebimento. Despesas avulsas afetam caixa, mas não o indicador de resultado das vendas. Custo desconhecido não é tratado como zero para lucro.
+Valores são centavos inteiros. Compra gera saída uma vez; venda só gera entrada quando recebida. O recebimento é líquido das taxas e custos descontados. O custo de aquisição deve incluir frete de compra e reparos. Estoque antigo ("Peça que eu já tinha", desmarcado por padrão) não gera saída de caixa; peça sem valor de compra também não, até o valor ser informado. Resultado das vendas usa a data da venda; caixa usa a data do recebimento. Despesas avulsas afetam caixa, mas não o indicador de resultado das vendas. Custo desconhecido não é tratado como zero para lucro.
 
 ## Configurar acesso real
 

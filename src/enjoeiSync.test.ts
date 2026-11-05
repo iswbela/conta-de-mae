@@ -179,11 +179,11 @@ describe("comparação com o estoque", () => {
     ]);
     expect(plan.fresh.map((l) => l.id)).toEqual(["9"]);
   });
-  it("peça nova entra como já existente, sem custo, e é válida", () => {
+  it("peça nova entra sem custo, sem marcar que já tinha, e é válida", () => {
     const r = recordFromListing(listing("9"), "m-enjoei", "novo-1", []);
     validateRecord(r);
     expect(r).toMatchObject({
-      historical: true,
+      historical: false,
       cost: null,
       listPrice: 5000,
       enjoeiId: "9",
@@ -209,7 +209,7 @@ describe("comparação com o estoque", () => {
   it("venda pelo Enjoei aceita custo informado só na venda", () => {
     const r = recordFromListing(listing("9"), "m-enjoei", "novo-1", []);
     const sold = createSale(
-      { ...r, cost: 2000 },
+      { ...r, cost: 2000, date: "2026-11-04" },
       "50,00",
       "10,00",
       "2026-11-04",
