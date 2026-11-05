@@ -162,8 +162,6 @@ export default function EditarPeca({
             )
               throw Error("A venda não pode ser anterior à compra.");
             if (!next.name) throw Error("Informe o nome.");
-            if (!next.historical && next.cost === null)
-              throw Error("Informe o valor de compra.");
             if (sold && next.sale === null)
               throw Error(
                 "Informe por quanto vendeu. Para desfazer a venda, use “Desfazer a venda” na tela da peça.",
@@ -255,7 +253,7 @@ export default function EditarPeca({
                 hint={
                   historical
                     ? "Pode ficar em branco se você não lembra."
-                    : "Some o frete da compra e os reparos, se houver."
+                    : "Some o frete da compra e os reparos. Em branco, não entra como saída de caixa."
                 }
               />
               <StoreField
@@ -285,7 +283,7 @@ export default function EditarPeca({
                   <strong>Peça que eu já tinha</strong>
                   <small>
                     Estava com você antes de usar o app. Não conta como dinheiro
-                    que saiu, e o valor de compra pode ficar em branco.
+                    que saiu.
                   </small>
                 </span>
               </label>

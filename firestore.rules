@@ -26,7 +26,7 @@ service cloud.firestore {
     && day(r.date)
     && text(r.origin, 200) && text(r.notes, 5000)
     && r.historical is bool && r.reserved is bool
-    && (r.cost == null ? r.kind == 'piece' && r.historical : amount(r.cost))
+    && (r.cost == null ? r.kind == 'piece' : amount(r.cost))
     && amount(r.fees)
     && (!('saleChannel' in r) || text(r.saleChannel, 200))
     && storeRef(r, 'purchaseStoreId') && storeRef(r, 'saleStoreId')

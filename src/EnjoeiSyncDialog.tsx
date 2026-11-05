@@ -272,9 +272,8 @@ export default function EnjoeiSyncDialog({
           )}
           {plan.fresh.length > 0 && (
             <p className="footnote">
-              As peças novas entram como “Peça que eu já tinha”, sem valor de
-              compra. Você informa quanto pagou quando vender, ou na edição da
-              peça.
+              As peças novas entram sem valor de compra. Você informa quanto
+              pagou quando vender, ou na edição da peça.
             </p>
           )}
           <div className="sheet-actions">
@@ -308,8 +307,14 @@ export default function EnjoeiSyncDialog({
           onSold={async (cost, price, fees, date) => {
             setProblem("");
             try {
+              // A data de compra de peça vinda do Enjoei é a da importação;
+              // se a venda informada for anterior, a compra recua até ela.
               const sold = createSale(
-                { ...record, cost: cost.trim() ? cents(cost.trim()) : null },
+                {
+                  ...record,
+                  cost: cost.trim() ? cents(cost.trim()) : null,
+                  date: date && date < record.date ? date : record.date,
+                },
                 price.trim(),
                 fees.trim(),
                 date,
@@ -537,7 +542,7 @@ function GoneQuestion({
           value={cost}
           onChange={setCost}
           hint={
-            record.historical
+            record.historical || record.cost === null
               ? "Pode ficar em branco se você não lembra."
               : "Some o frete da compra e os reparos, se houver."
           }

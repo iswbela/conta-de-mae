@@ -854,7 +854,7 @@ fieldset.plain > legend {
   padding: 0;
   border: 0;
   background: transparent;
-  font-size: 15px;
+  font-size: 16px;
 }
 .search input:focus-visible {
   outline: none;
@@ -1943,7 +1943,7 @@ img.thumb {
   padding: 0;
   border: 0;
   background: transparent;
-  font-size: 15px;
+  font-size: 16px;
 }
 .login-field input:focus-visible {
   outline: none;

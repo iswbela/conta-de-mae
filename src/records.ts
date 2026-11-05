@@ -95,7 +95,7 @@ export function validateRecord(value: unknown): asserts value is Record {
     throw Error("Preço anunciado inválido.");
   if (!(r.enjoeiId === undefined || ENJOEI_ID.test(r.enjoeiId)))
     throw Error("Anúncio do Enjoei inválido.");
-  if (r.cost === null && !(r.kind === "piece" && r.historical))
+  if (r.cost === null && r.kind !== "piece")
     throw Error("Informe o custo ou valor.");
   if (r.sale === null) {
     if (r.received !== "" || r.saleDate !== "" || r.fees !== 0)

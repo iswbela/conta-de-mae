@@ -69,6 +69,12 @@ describe("integridade dos registros", () => {
     ).toThrow());
   it("rejeita valores fracionários em centavos", () =>
     expect(() => validateRecord({ ...piece, cost: 1.5 })).toThrow());
+  it("aceita peça sem custo, mas não lançamento avulso sem valor", () => {
+    expect(() => validateRecord({ ...piece, cost: null })).not.toThrow();
+    expect(() =>
+      validateRecord({ ...piece, kind: "expense", cost: null }),
+    ).toThrow();
+  });
   it("desfazer venda mantém apenas a compra", () => {
     const sale = createSale(
       piece,
