@@ -188,6 +188,48 @@ export function PieceRow({
     </button>
   );
 }
+// Cartão da visualização em grade: foto grande, nome, valor e contexto.
+export function GridCard({
+  title,
+  photo,
+  tone = "sage",
+  tag,
+  value,
+  detail,
+  onOpen,
+}: {
+  title: string;
+  photo?: string;
+  tone?: Tone;
+  tag?: ReactNode;
+  value: ReactNode;
+  detail: ReactNode;
+  onOpen: () => void;
+}) {
+  const url = usePhotoUrl(photo);
+  return (
+    <button type="button" className="grid-card" onClick={onOpen}>
+      <span className={"grid-photo " + tone}>
+        {url ? (
+          <img src={url} alt="" />
+        ) : (
+          <ImageIcon
+            size={28}
+            strokeWidth={1.75}
+            role="img"
+            aria-label="Sem foto"
+          />
+        )}
+        {tag}
+      </span>
+      <span className="grid-body">
+        <span className="grid-title">{title}</span>
+        <span className="grid-value">{value}</span>
+        <span className="grid-detail">{detail}</span>
+      </span>
+    </button>
+  );
+}
 // Linha de movimentação: seta de entrada ou saída, descrição e valor.
 export function MoneyRow({
   title,

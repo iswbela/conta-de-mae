@@ -256,6 +256,39 @@ export function groupStock(records: Record[]) {
       .sort((a, b) => b.received.localeCompare(a.received)),
   };
 }
+export type StockOrder = "recentes" | "antigas" | "maior" | "menor" | "nome";
+export const stockOrders: StockOrder[] = [
+  "recentes",
+  "antigas",
+  "maior",
+  "menor",
+  "nome",
+];
+// Ordena uma cópia da lista. À venda usa a data de entrada e o preço do
+// anúncio; vendidas, a data da venda e o lucro. Sem valor fica no fim.
+export function sortStock(list: Record[], order: StockOrder, sold: boolean) {
+  const date = (r: Record) => (sold ? r.saleDate : r.date);
+  const value = (r: Record) => (sold ? profit(r) : (r.listPrice ?? null));
+  const byValue = (dir: 1 | -1) => (a: Record, b: Record) => {
+    const x = value(a),
+      y = value(b);
+    if (x === null || y === null)
+      return Number(x === null) - Number(y === null);
+    return dir * (x - y);
+  };
+  const compare: { [o in StockOrder]: (a: Record, b: Record) => number } = {
+    recentes: (a, b) => date(b).localeCompare(date(a)),
+    antigas: (a, b) => date(a).localeCompare(date(b)),
+    maior: byValue(-1),
+    menor: byValue(1),
+    nome: () => 0,
+  };
+  return [...list].sort(
+    (a, b) =>
+      compare[order](a, b) ||
+      a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" }),
+  );
+}
 export const plain = (s: string) =>
   s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 export const matchesText = (text: string, query: string) =>

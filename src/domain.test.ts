@@ -79,6 +79,7 @@ import {
   addMonths,
   presetPeriod,
   matches,
+  sortStock,
 } from "./domain";
 const expense: Record = {
   ...piece,
@@ -161,6 +162,36 @@ describe("agrupamento do estoque", () => {
       true,
     );
     expect(matches(piece, "bolsa")).toBe(false);
+  });
+});
+describe("ordenação do estoque", () => {
+  const base = { ...piece, sale: null, fees: 0, saleDate: "" };
+  const forSale: Record[] = [
+    { ...base, id: "a", name: "Bolsa", date: "2026-10-01", listPrice: 5000 },
+    { ...base, id: "b", name: "Anel", date: "2026-11-01", listPrice: null },
+    { ...base, id: "c", name: "Casaco", date: "2026-09-01", listPrice: 9000 },
+  ];
+  const ids = (list: Record[]) => list.map((r) => r.id);
+  it("ordena peças à venda pela data e pelo preço", () => {
+    expect(ids(sortStock(forSale, "recentes", false))).toEqual(["b", "a", "c"]);
+    expect(ids(sortStock(forSale, "antigas", false))).toEqual(["c", "a", "b"]);
+    expect(ids(sortStock(forSale, "maior", false))).toEqual(["c", "a", "b"]);
+    expect(ids(sortStock(forSale, "menor", false))).toEqual(["a", "c", "b"]);
+    expect(ids(sortStock(forSale, "nome", false))).toEqual(["b", "a", "c"]);
+  });
+  it("ordena vendidas pela data da venda e pelo lucro", () => {
+    const sold: Record[] = [
+      { ...piece, id: "x", saleDate: "2026-11-05", cost: 1000 },
+      { ...piece, id: "y", saleDate: "2026-11-01", cost: null },
+      { ...piece, id: "z", saleDate: "2026-11-03", cost: 6000 },
+    ];
+    expect(ids(sortStock(sold, "recentes", true))).toEqual(["x", "z", "y"]);
+    expect(ids(sortStock(sold, "maior", true))).toEqual(["x", "z", "y"]);
+    expect(ids(sortStock(sold, "menor", true))).toEqual(["z", "x", "y"]);
+  });
+  it("não altera a lista original", () => {
+    sortStock(forSale, "nome", false);
+    expect(ids(forSale)).toEqual(["a", "b", "c"]);
   });
 });
 describe("dias em estoque", () => {
