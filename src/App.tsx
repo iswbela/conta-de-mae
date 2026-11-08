@@ -499,6 +499,7 @@ export default function App() {
       screen = (
         <Resumo
           records={records}
+          stores={stores}
           period={period}
           onPeriod={setPeriod}
           go={go}

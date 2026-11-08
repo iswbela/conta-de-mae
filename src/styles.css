@@ -292,6 +292,56 @@ input[type="checkbox"] {
   letter-spacing: -1px;
   overflow-wrap: anywhere;
 }
+/* Quando saiu mais do que entrou, o valor fica âmbar e sem sinal. */
+.hero-total.short strong {
+  color: var(--amber-light);
+}
+.hero-verdict {
+  align-self: flex-start;
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+  color: var(--hero-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+.hero-total.short .hero-verdict {
+  background: rgb(225 199 156 / 0.22);
+  color: var(--amber-soft);
+}
+.tile-bar {
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.14);
+  overflow: hidden;
+}
+.tile-bar > div {
+  height: 100%;
+  border-radius: 3px;
+}
+.tile-bar .in {
+  background: #b9d3b3;
+}
+.tile-bar .out {
+  background: var(--amber-light);
+}
+.hero-note {
+  display: flex;
+  gap: 8px;
+  margin-top: -4px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--hero-text);
+}
+.hero-note svg {
+  flex: none;
+  margin-top: 2px;
+}
 .hero-tiles {
   margin: -2px 0 0;
   display: grid;
@@ -1333,44 +1383,121 @@ fieldset.plain > legend {
 
 /* Resumo */
 .attention {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 10px;
-}
-.attention-card {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
+  gap: 12px;
+}
+/* Peça parada: linha inteira, com seta para abrir. */
+.attention-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   min-width: 0;
-  padding: 14px;
+  padding: 14px 14px 14px 16px;
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: 20px;
   background: var(--surface);
+  color: var(--text);
   text-align: left;
 }
-.attention-card.amber {
-  border-color: var(--amber-border);
-  background: var(--amber-softer);
+.attention-card .attention-text {
+  flex: 1;
+}
+.attention-go {
+  flex: none;
+  color: var(--muted);
 }
 .attention-icon {
+  flex: none;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: var(--amber-soft);
   color: var(--amber);
 }
 .attention-thumb .thumb {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
 }
 .attention-thumb .thumb svg {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
+}
+/* Falta receber: total, as vendas pendentes e o que muda quando cair. */
+.owed-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--amber-border);
+  border-radius: 20px;
+  background: var(--amber-softer);
+}
+.owed-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.owed-head .attention-text {
+  flex: 1;
+}
+.owed-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.owed-list li + li {
+  border-top: 1px solid var(--amber-border);
+}
+.owed-list button {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  color: var(--text);
+  text-align: left;
+}
+.owed-list .row-sub {
+  font-size: 12px;
+  color: var(--amber-text);
+}
+.owed-list strong {
+  flex: none;
+  font: 700 15px var(--nunito);
+  font-variant-numeric: tabular-nums;
+  color: var(--amber-dark);
+}
+.owed-more {
+  margin-top: -8px;
+  font-size: 13px;
+  color: var(--amber-text);
+}
+.owed-insight {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.owed-insight svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--primary);
+}
+.owed-card .button.primary {
+  min-height: 48px;
+  gap: 6px;
+  font-size: 15px;
+  box-shadow: none;
 }
 .attention-text {
   display: flex;
@@ -1390,7 +1517,7 @@ fieldset.plain > legend {
   overflow-wrap: anywhere;
 }
 .attention-text > .num-big {
-  font: 800 20px var(--nunito);
+  font: 800 26px/1.15 var(--nunito);
   font-variant-numeric: tabular-nums;
   color: var(--amber-dark);
 }

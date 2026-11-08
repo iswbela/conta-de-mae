@@ -2,13 +2,17 @@ import { type ReactNode } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  Bell,
   ChevronRight,
-  Clock,
+  CircleCheck,
+  Info,
   Settings,
+  TriangleAlert,
 } from "lucide-react";
 import {
   type Movement,
   type Record,
+  type Store,
   daysBetween,
   groupStock,
   inPeriod,
@@ -16,11 +20,13 @@ import {
   movementLabel,
   movements,
   net,
+  salePlace,
   shortDate,
   stale,
   summarize,
   today,
 } from "../domain";
+import { ago } from "../text";
 import { type Route } from "../navigation";
 import {
   type PeriodChoice,
@@ -35,8 +41,11 @@ import {
 } from "../ui";
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
+// Quantas vendas pendentes o card de Falta receber lista antes do botão.
+const OWED_ROWS = 3;
 export default function Resumo({
   records,
+  stores,
   period,
   onPeriod,
   go,
@@ -44,6 +53,7 @@ export default function Resumo({
   banner,
 }: {
   records: Record[];
+  stores: Store[];
   period: PeriodChoice;
   onPeriod: (p: PeriodChoice) => void;
   go: (r: Route) => void;
@@ -67,6 +77,22 @@ export default function Resumo({
   const recent = movements(records)
     .filter((m) => inPeriod(m.date, period))
     .slice(0, 3);
+  const balance = summary.income - summary.expense;
+  const short = balance < 0;
+  const scale = Math.max(summary.income, summary.expense);
+  const bar = (value: number) => ({
+    width: `${Math.round((value / scale) * 100)}%`,
+  });
+  // O que falta receber entra no período só se ele chega até hoje.
+  const after = balance + owed;
+  const insight =
+    owed > 0 && (!period.end || period.end >= now)
+      ? short
+        ? after >= 0
+          ? `Quando esse dinheiro cair, o período fica no azul: sobram ${money(after)}.`
+          : `Mesmo quando esse dinheiro cair, ainda faltam ${money(-after)} no período.`
+        : `Quando esse dinheiro cair, sobram ${money(after)} no período.`
+      : "";
   return (
     <>
       <Hero
@@ -84,9 +110,25 @@ export default function Resumo({
         }
       >
         <PeriodChips period={period} onChange={onPeriod} />
-        <div className="hero-total">
-          <span>Sobrou · {describePeriod(period, now)}</span>
-          <strong>{money(summary.income - summary.expense)}</strong>
+        <div className={"hero-total" + (short ? " short" : "")}>
+          <span>
+            {short ? "Faltou" : "Sobrou"} · {describePeriod(period, now)}
+          </span>
+          <strong>{money(Math.abs(balance))}</strong>
+          {scale > 0 && (
+            <span className="hero-verdict">
+              {short ? (
+                <TriangleAlert size={16} strokeWidth={2.4} aria-hidden="true" />
+              ) : (
+                <CircleCheck size={16} strokeWidth={2.4} aria-hidden="true" />
+              )}
+              {short
+                ? `Saiu ${money(-balance)} a mais do que entrou`
+                : balance > 0
+                  ? "Entrou mais do que saiu"
+                  : "Entrou o mesmo que saiu"}
+            </span>
+          )}
         </div>
         <div className="hero-tiles two">
           <div className="tile">
@@ -100,6 +142,11 @@ export default function Resumo({
               Entrou
             </span>
             <strong>{money(summary.income)}</strong>
+            {scale > 0 && (
+              <div className="tile-bar" aria-hidden="true">
+                <div className="in" style={bar(summary.income)} />
+              </div>
+            )}
           </div>
           <div className="tile">
             <span>
@@ -112,8 +159,22 @@ export default function Resumo({
               Saiu
             </span>
             <strong>{money(summary.expense)}</strong>
+            {scale > 0 && (
+              <div className="tile-bar" aria-hidden="true">
+                <div className="out" style={bar(summary.expense)} />
+              </div>
+            )}
           </div>
         </div>
+        {short && (
+          <p className="hero-note">
+            <Info size={16} strokeWidth={2.2} aria-hidden="true" />
+            <span>
+              Compras de peças e despesas contam como saída. O dinheiro das
+              peças volta quando elas forem vendidas.
+            </span>
+          </p>
+        )}
       </Hero>
       <main className="screen">
         {banner}
@@ -125,22 +186,78 @@ export default function Resumo({
           >
             <div className="attention">
               {stock.pending.length > 0 && (
-                <button
-                  type="button"
-                  className="attention-card amber"
-                  onClick={() => go({ name: "estoque", section: "a-receber" })}
-                >
-                  <span className="attention-icon" aria-hidden="true">
-                    <Clock size={18} strokeWidth={2.2} />
-                  </span>
-                  <span className="attention-text">
-                    <span>Falta receber</span>
-                    <strong className="num-big">{money(owed)}</strong>
-                    <small>
-                      de {plural(stock.pending.length, "venda", "vendas")}
-                    </small>
-                  </span>
-                </button>
+                <div className="owed-card">
+                  <div className="owed-head">
+                    <span className="attention-icon" aria-hidden="true">
+                      <Bell size={22} strokeWidth={2} />
+                    </span>
+                    <span className="attention-text">
+                      <span>Falta receber</span>
+                      <strong className="num-big">{money(owed)}</strong>
+                    </span>
+                    <span className="tag amber">
+                      {plural(stock.pending.length, "venda", "vendas")}
+                    </span>
+                  </div>
+                  <ul className="owed-list">
+                    {stock.pending.slice(0, OWED_ROWS).map((r) => (
+                      <li key={r.id}>
+                        <button
+                          type="button"
+                          onClick={() => go({ name: "peca", id: r.id })}
+                        >
+                          <span className="row-main">
+                            <span className="row-title">{r.name}</span>
+                            <span className="row-sub">
+                              {[salePlace(r, stores), ago(r.saleDate, now)]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
+                          </span>
+                          <strong>{money(net(r))}</strong>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {stock.pending.length > OWED_ROWS && (
+                    <p className="owed-more">
+                      e mais{" "}
+                      {plural(
+                        stock.pending.length - OWED_ROWS,
+                        "venda",
+                        "vendas",
+                      )}
+                    </p>
+                  )}
+                  {insight && (
+                    <p className="owed-insight">
+                      {after >= 0 ? (
+                        <CircleCheck
+                          size={16}
+                          strokeWidth={2.4}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Info size={16} strokeWidth={2.4} aria-hidden="true" />
+                      )}
+                      <span>{insight}</span>
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    className="button primary"
+                    onClick={() =>
+                      go({ name: "estoque", section: "a-receber" })
+                    }
+                  >
+                    Ver e marcar como recebido
+                    <ChevronRight
+                      size={18}
+                      strokeWidth={2.4}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </div>
               )}
               {oldest && (
                 <button
@@ -162,6 +279,12 @@ export default function Resumo({
                         : "sem preço anunciado"}
                     </small>
                   </span>
+                  <ChevronRight
+                    className="attention-go"
+                    size={20}
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
                 </button>
               )}
             </div>
