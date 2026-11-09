@@ -21,6 +21,7 @@ import {
   today,
 } from "../domain";
 import { type Route } from "../navigation";
+import { track } from "../usage";
 import {
   type PeriodChoice,
   Hero,
@@ -92,12 +93,13 @@ export default function Movimentacoes({
             type="button"
             className="hero-icon"
             aria-label="Exportar movimentações em CSV"
-            onClick={() =>
+            onClick={() => {
+              track("exportacao");
               downloadCsv(
                 exportMovements(records, scope),
                 `conta-de-mae-movimentacoes-${now}.csv`,
-              )
-            }
+              );
+            }}
           >
             <Download size={20} strokeWidth={2.2} aria-hidden="true" />
           </button>

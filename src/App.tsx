@@ -9,6 +9,8 @@ import {
   saveStore as saveCloudStore,
   watchProfile,
   saveProfile,
+  watchAdmin,
+  saveUsage,
 } from "./cloud";
 import { accessDenied, cloudMessage } from "./firebaseErrors";
 import {
@@ -44,7 +46,7 @@ import {
   backup,
   readBackup,
 } from "./records";
-import { type Route, type Tab, tabs, useRoute } from "./navigation";
+import { type Route, type Tab, routeHash, tabs, useRoute } from "./navigation";
 import { type PeriodChoice, Fab, SideNav, TabBar } from "./ui";
 import Resumo from "./screens/Resumo";
 import Estoque from "./screens/Estoque";
@@ -53,9 +55,18 @@ import Peca from "./screens/Peca";
 import EditarPeca from "./screens/EditarPeca";
 import Configuracoes from "./screens/Configuracoes";
 import Lojas from "./screens/Lojas";
+import Uso from "./screens/Uso";
 import Login, { BrandShell, PENDING_ENJOEI_KEY } from "./screens/Login";
 import EnjoeiSyncDialog from "./EnjoeiSyncDialog";
 import ScreenStage from "./ScreenStage";
+import {
+  type UsageEvent,
+  flushUsage,
+  recordEvents,
+  screenEvent,
+  startUsage,
+  track,
+} from "./usage";
 import {
   type PhotoItem,
   PhotoContext,
@@ -90,12 +101,21 @@ type Sheet =
   | { type: "enjoei" }
   | { type: "stock" }
   | { type: "review"; ids: string[]; start?: Phase };
+// O aviso de estoque é aberto pelo app; os demais, pela pessoa.
+const sheetEvent: { [t in Exclude<Sheet["type"], "review">]: UsageEvent } = {
+  sale: "painel_venda",
+  receive: "painel_recebimento",
+  avulso: "painel_avulso",
+  enjoei: "painel_enjoei",
+  stock: "aviso_estoque",
+};
 export default function App() {
   const [uid, setUid] = useState(""),
     [email, setEmail] = useState(""),
     [google, setGoogle] = useState(false),
     [authReady, setAuthReady] = useState(false),
     [denied, setDenied] = useState(false),
+    [admin, setAdmin] = useState<boolean | null>(null),
     [demo, setDemo] = useState(false),
     [records, setRecords] = useState<Record[]>([]),
     [stores, setStores] = useState<Store[]>([]),
@@ -133,6 +153,14 @@ export default function App() {
     if ("record" in next)
       original.current = records.find((x) => x.id === next.record.id);
     setError("");
+    // A revisão de custos abre sozinha (aviso) ou pelo cartão (painel).
+    track(
+      next.type === "review"
+        ? next.start
+          ? "painel_custos"
+          : "aviso_custos"
+        : sheetEvent[next.type],
+    );
     setSheet(next);
   };
   useEffect(
@@ -145,6 +173,41 @@ export default function App() {
       }),
     [],
   );
+  useEffect(() => watchAdmin(setAdmin), []);
+  // Uso do app: só na conta real e liberada. A demonstração não registra
+  // nada. Sair da tela envia o que está pendente; voltar depois de meia hora
+  // conta como nova abertura.
+  useEffect(() => {
+    if (demo || !uid || denied || !cloudReady) return;
+    const stop = startUsage((on, counts) => saveUsage(uid, on, counts));
+    const opened = () =>
+      track(
+        matchMedia("(min-width: 1024px)").matches
+          ? "abertura_computador"
+          : "abertura_celular",
+      );
+    opened();
+    let hiddenAt = 0;
+    const visibility = () => {
+      if (document.visibilityState === "hidden") {
+        hiddenAt = Date.now();
+        flushUsage();
+      } else if (hiddenAt && Date.now() - hiddenAt > 30 * 60_000) opened();
+    };
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      document.removeEventListener("visibilitychange", visibility);
+      stop();
+    };
+  }, [uid, demo, denied]);
+  const address = routeHash(route);
+  useEffect(() => {
+    const event = screenEvent(route);
+    if (event) track(event);
+  }, [uid, demo, denied, address]);
+  useEffect(() => {
+    if (error) track("erro_exibido");
+  }, [error]);
   useEffect(() => {
     setLoadFailed(false);
     setDenied(false);
@@ -322,7 +385,8 @@ export default function App() {
     route,
   ]);
   // Lembrar amanhã: guarda o dia neste navegador e fecha o aviso.
-  const snooze = (key: (owner: string) => string) => () => {
+  const snooze = (key: (owner: string) => string, event: UsageEvent) => () => {
+    track(event);
     try {
       localStorage.setItem(key(demo ? "demo" : uid), today());
     } catch {
@@ -373,7 +437,13 @@ export default function App() {
       setDraft(found);
     }
   }, [records]);
-  async function save(r: Record, remove = false): Promise<boolean> {
+  // quiet: gravações em lote da atualização pelo Enjoei, que não contam como
+  // ações da pessoa no uso do app.
+  async function save(
+    r: Record,
+    remove = false,
+    quiet = false,
+  ): Promise<boolean> {
     if (loadFailed) {
       setError(
         "Os registros não foram carregados. Restaure uma cópia válida antes de continuar.",
@@ -382,6 +452,7 @@ export default function App() {
     }
     setBusy(true);
     setError("");
+    const before = original.current;
     try {
       validateRecord(r);
       if (demo) {
@@ -394,6 +465,7 @@ export default function App() {
         await saveRecord(uid, r, original.current, remove);
       }
       original.current = remove ? undefined : r;
+      if (!quiet) recordEvents(before, r, remove).forEach((e) => track(e));
       setNotice(remove ? "Registro excluído." : "Registro salvo.");
       return true;
     } catch (err) {
@@ -429,6 +501,7 @@ export default function App() {
         if (!uid) throw Error("Entre na sua conta.");
         await saveCloudStore(uid, store, remove);
       }
+      if (!remove) track("loja_salva");
       setNotice(remove ? "Loja excluída." : "Loja salva.");
       return true;
     } catch (err) {
@@ -503,13 +576,14 @@ export default function App() {
     pending: PhotoItem[],
   ) {
     original.current = previous;
-    return savePiece(r, pending, []);
+    return savePiece(r, pending, [], true);
   }
   // Fotos novas sobem antes do registro; as retiradas saem depois.
   async function savePiece(
     r: Record,
     pending: { path: string; blob?: Blob }[],
     removed: string[],
+    quiet = false,
   ) {
     const fresh = pending.filter(
       (p): p is { path: string; blob: Blob } => !!p.blob,
@@ -519,11 +593,13 @@ export default function App() {
         setError("As fotos ainda não estão disponíveis nesta conta.");
         return false;
       }
-      return save(r);
+      return save(r, false, quiet);
     }
     setBusy(true);
     try {
-      return await syncPhotos(photos, fresh, removed, () => save(r));
+      return await syncPhotos(photos, fresh, removed, () =>
+        save(r, false, quiet),
+      );
     } catch (err) {
       setError(cloudMessage(err));
       return false;
@@ -601,6 +677,10 @@ export default function App() {
       />
     );
   const backTo = (fallback: Route) => () => back(fallback);
+  const choosePeriod = (p: PeriodChoice) => {
+    track("periodo_alterado");
+    setPeriod(p);
+  };
   const piece =
     route.name === "peca"
       ? records.find((r) => r.id === route.id && r.kind === "piece")
@@ -624,7 +704,7 @@ export default function App() {
           records={records}
           stores={stores}
           period={period}
-          onPeriod={setPeriod}
+          onPeriod={choosePeriod}
           go={go}
           onOpenMovement={openMovement}
           onReviewCosts={reviewCosts}
@@ -656,7 +736,7 @@ export default function App() {
           records={records}
           stores={stores}
           period={period}
-          onPeriod={setPeriod}
+          onPeriod={choosePeriod}
           go={go}
           onReceive={(r) => openSheet({ type: "receive", record: r })}
           onOpenMovement={openMovement}
@@ -748,6 +828,8 @@ export default function App() {
           google={google}
           storeCount={stores.length}
           onStores={() => go({ name: "lojas" })}
+          admin={admin === true && !demo}
+          onUsage={() => go({ name: "uso" })}
           enjoei={enjoei}
           onSaveEnjoei={saveEnjoei}
           reminders={{ cost: reminderOff, stock: stockOff }}
@@ -756,6 +838,7 @@ export default function App() {
           loadFailed={loadFailed}
           onBack={backTo({ name: "resumo" })}
           onBackup={() => {
+            track("copia_baixada");
             const url = URL.createObjectURL(
               new Blob([backup(records, stores)], {
                 type: "application/json",
@@ -767,12 +850,13 @@ export default function App() {
             a.click();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
           }}
-          onExportPieces={() =>
+          onExportPieces={() => {
+            track("exportacao");
             downloadCsv(
               exportPieces(records),
               `conta-de-mae-pecas-${today()}.csv`,
-            )
-          }
+            );
+          }}
           onRestore={(file) => void chooseBackup(file)}
           onSignOut={leave}
           banner={
@@ -783,6 +867,30 @@ export default function App() {
           }
         />
       );
+      break;
+    case "uso":
+      // A regra do Firestore é o que protege a leitura; aqui só a tela.
+      screen =
+        admin && !demo ? (
+          <Uso uid={uid} onBack={backTo({ name: "configuracoes" })} />
+        ) : (
+          <main className="screen alone">
+            <div className="card">
+              <p className="empty">
+                {admin === null && !demo
+                  ? "Carregando…"
+                  : "Esta tela é só para a administradora do app."}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="button secondary"
+              onClick={() => go({ name: "resumo" }, true)}
+            >
+              Ir para o Resumo
+            </button>
+          </main>
+        );
       break;
   }
   const isTab = (tabs as string[]).includes(route.name);
@@ -799,7 +907,9 @@ export default function App() {
           current={
             isTab
               ? (route.name as Tab)
-              : route.name === "configuracoes" || route.name === "lojas"
+              : route.name === "configuracoes" ||
+                  route.name === "lojas" ||
+                  route.name === "uso"
                 ? "configuracoes"
                 : lastTab
           }
@@ -865,7 +975,7 @@ export default function App() {
           <CostReview
             ids={sheet.ids}
             start={sheet.start}
-            onSnooze={snooze(reviewKey)}
+            onSnooze={snooze(reviewKey, "aviso_custos_adiado")}
             records={records}
             stores={stores}
             busy={busy}
@@ -883,8 +993,11 @@ export default function App() {
         {sheet?.type === "stock" && (
           <StockReminder
             handle={enjoei}
-            onUpdate={() => openSheet({ type: "enjoei" })}
-            onSnooze={snooze(stockKey)}
+            onUpdate={() => {
+              track("aviso_estoque_aceito");
+              openSheet({ type: "enjoei" });
+            }}
+            onSnooze={snooze(stockKey, "aviso_estoque_adiado")}
             onClose={() => setSheet(null)}
           />
         )}

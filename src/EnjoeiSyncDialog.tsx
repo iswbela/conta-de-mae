@@ -29,6 +29,7 @@ import {
 import { createSale } from "./records";
 import { type PhotoItem, MAX_PHOTOS, enjoeiPhotoRef } from "./photos";
 import { DateChoice, MoneyField, Thumb } from "./ui";
+import { track } from "./usage";
 type Step =
   | { name: "handle" }
   | { name: "loading" }
@@ -100,6 +101,8 @@ export default function EnjoeiSyncDialog({
         store = ENJOEI_STORE;
       }
       setStoreId(store?.id ?? "");
+      // Nada a fazer também conta: a pessoa conferiu o estoque.
+      if (!syncWork(plan)) track("enjoei_atualizado");
       setStep({ name: "summary", plan, total: listings.length });
     } catch (err) {
       setStep({ name: "failed", message: (err as Error).message });
@@ -174,6 +177,7 @@ export default function EnjoeiSyncDialog({
         if (!items.length) count("noPhoto");
       } else count("failed");
     }
+    track("enjoei_atualizado");
     setStep({ name: "done" });
   }
   // Fotos do anúncio, que continuam no Enjoei: a peça guarda só a

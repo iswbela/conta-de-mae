@@ -4,6 +4,11 @@ service cloud.firestore {
   function allowed(uid) {
    return request.auth != null && request.auth.uid == uid && exists(/databases/$(database)/documents/allowedUsers/$(uid));
   }
+  // Administradora: custom claim do Authentication, definido fora do app
+  // (npm run admin). Nenhuma conta consegue marcar a si mesma.
+  function admin() {
+   return request.auth != null && request.auth.token.admin == true;
+  }
   function amount(v) {
    return v is int && v >= 0 && v <= 99999999999;
   }
@@ -67,6 +72,52 @@ service cloud.firestore {
     && (!('stockReminderOff' in request.resource.data) || request.resource.data.stockReminderOff is bool)
     && request.resource.data.enjoei is string
     && request.resource.data.enjoei.matches('^([a-z0-9._-]{1,60})?$');
+  }
+  // A lista de autorizados continua administrada no console. A administradora
+  // só lê, para saber de quais contas mostrar o uso.
+  match /allowedUsers/{uid} {
+   allow read: if admin();
+  }
+  function counter(c, k) {
+   return !(k in c) || (c[k] is int && c[k] >= 0);
+  }
+  // Espelha usageEvents em src/usage.ts: contagens por dia, sem nomes nem
+  // valores. Eventos novos entram nas duas listas abaixo; retirar um faria as
+  // gravações de um dia que já o tem serem recusadas.
+  function validUsage(u, id) {
+   return u.keys().hasAll(['day','counts'])
+    && u.keys().hasOnly(['day','counts','version'])
+    && day(id) && u.day == id
+    && (!('version' in u) || text(u.version, 20))
+    && u.counts is map
+    && u.counts.keys().hasOnly([
+     'abertura_celular','abertura_computador',
+     'tela_resumo','tela_estoque','tela_movimentacoes','tela_peca','tela_nova_peca','tela_editar_peca','tela_configuracoes','tela_lojas',
+     'painel_venda','painel_recebimento','painel_avulso','painel_enjoei','painel_custos',
+     'aviso_custos','aviso_custos_aceito','aviso_custos_adiado','aviso_estoque','aviso_estoque_aceito','aviso_estoque_adiado',
+     'peca_criada','peca_editada','peca_excluida','venda_registrada','venda_desfeita','recebimento','custo_informado','foto_adicionada',
+     'avulso_salvo','avulso_excluido','anuncio_importado','enjoei_atualizado','loja_salva','exportacao','copia_baixada','busca','periodo_alterado',
+     'erro_exibido'])
+    && counter(u.counts,'abertura_celular') && counter(u.counts,'abertura_computador')
+    && counter(u.counts,'tela_resumo') && counter(u.counts,'tela_estoque') && counter(u.counts,'tela_movimentacoes')
+    && counter(u.counts,'tela_peca') && counter(u.counts,'tela_nova_peca') && counter(u.counts,'tela_editar_peca')
+    && counter(u.counts,'tela_configuracoes') && counter(u.counts,'tela_lojas')
+    && counter(u.counts,'painel_venda') && counter(u.counts,'painel_recebimento') && counter(u.counts,'painel_avulso')
+    && counter(u.counts,'painel_enjoei') && counter(u.counts,'painel_custos')
+    && counter(u.counts,'aviso_custos') && counter(u.counts,'aviso_custos_aceito') && counter(u.counts,'aviso_custos_adiado')
+    && counter(u.counts,'aviso_estoque') && counter(u.counts,'aviso_estoque_aceito') && counter(u.counts,'aviso_estoque_adiado')
+    && counter(u.counts,'peca_criada') && counter(u.counts,'peca_editada') && counter(u.counts,'peca_excluida')
+    && counter(u.counts,'venda_registrada') && counter(u.counts,'venda_desfeita') && counter(u.counts,'recebimento')
+    && counter(u.counts,'custo_informado') && counter(u.counts,'foto_adicionada')
+    && counter(u.counts,'avulso_salvo') && counter(u.counts,'avulso_excluido') && counter(u.counts,'anuncio_importado')
+    && counter(u.counts,'enjoei_atualizado') && counter(u.counts,'loja_salva') && counter(u.counts,'exportacao')
+    && counter(u.counts,'copia_baixada') && counter(u.counts,'busca') && counter(u.counts,'periodo_alterado')
+    && counter(u.counts,'erro_exibido');
+  }
+  // Uso do app. A dona da conta só grava; quem lê é a administradora.
+  match /users/{uid}/usage/{id} {
+   allow create, update: if allowed(uid) && validUsage(request.resource.data, id);
+   allow read: if admin();
   }
  }
 }

@@ -10,6 +10,7 @@ import {
   purchasePlace,
 } from "./domain";
 import { MoneyField, Thumb } from "./ui";
+import { track } from "./usage";
 // Dia em que a pessoa pediu para lembrar amanhã, por conta e só neste
 // navegador: em outro navegador o aviso aparece de novo.
 export const reviewKey = (owner: string) => `conta-mae-revisao-custos-${owner}`;
@@ -131,7 +132,10 @@ export default function CostReview({
           <button
             type="button"
             className="button primary"
-            onClick={() => setPhase("review")}
+            onClick={() => {
+              track("aviso_custos_aceito");
+              setPhase("review");
+            }}
           >
             Revisar agora
           </button>

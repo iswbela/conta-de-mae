@@ -222,12 +222,14 @@ export function presetPeriod(preset: Preset, on: string): Period {
   const month = on.slice(0, 7);
   if (preset === "month") return monthPeriod(month);
   if (preset === "lastMonth") return monthPeriod(addMonths(month, -1));
-  if (preset === "90days") {
-    const d = new Date(on + "T12:00:00");
-    d.setDate(d.getDate() - 89);
-    return { start: isoDay(d), end: on };
-  }
+  if (preset === "90days") return { start: daysBefore(on, 89), end: on };
   return { start: "", end: "" };
+}
+// O dia que fica n dias antes de outro.
+export function daysBefore(on: string, n: number) {
+  const d = new Date(on + "T12:00:00");
+  d.setDate(d.getDate() - n);
+  return isoDay(d);
 }
 // Entradas e saídas de cada mês, do mais antigo ao mais recente.
 export function monthlyTotals(records: Record[], last: string, count = 6) {

@@ -4,6 +4,7 @@ import {
   browserSessionPersistence,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
+  onIdTokenChanged,
   sendPasswordResetEmail,
   setPersistence,
   signInWithEmailAndPassword,
@@ -13,12 +14,17 @@ import {
   type User,
 } from "firebase/auth";
 import {
+  type FieldValue,
   collection,
   deleteDoc,
   doc,
+  getDocs,
+  increment,
   onSnapshot,
+  query,
   runTransaction,
   setDoc,
+  where,
 } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { type Profile, type Record, type Store } from "./domain";
@@ -33,6 +39,7 @@ import {
   ignoredAuthError,
   popupBlocked,
 } from "./firebaseErrors";
+import { type Counts, type UsageDay, parseUsage } from "./usage";
 export const cloudReady = !!auth && !!db;
 export function watchUser(next: (user: User | null) => void) {
   if (!auth) {
@@ -191,4 +198,61 @@ export function watchProfile(
 export async function saveProfile(uid: string, next: Profile) {
   validateProfile(next);
   await setDoc(profile(uid), next);
+}
+// A administradora é marcada por um custom claim no token, definido fora do
+// app (npm run admin). Aqui ele só decide o que a tela mostra; quem protege
+// os dados são as regras. Acompanha também a renovação do token.
+export function watchAdmin(next: (admin: boolean) => void) {
+  if (!auth) {
+    next(false);
+    return () => {};
+  }
+  let run = 0;
+  return onIdTokenChanged(auth, (user) => {
+    const mine = ++run;
+    if (!user) return next(false);
+    void user
+      .getIdTokenResult()
+      .then(
+        (token) => token.claims.admin === true,
+        () => false,
+      )
+      .then((admin) => {
+        if (mine === run) next(admin);
+      });
+  });
+}
+// Soma as contagens ao documento do dia, sem ler nada antes.
+export async function saveUsage(uid: string, day: string, counts: Counts) {
+  if (!db) return;
+  const sums: { [event: string]: FieldValue } = {};
+  for (const [event, n] of Object.entries(counts)) sums[event] = increment(n);
+  await setDoc(
+    doc(db, "users", uid, "usage", day),
+    { day, version: __APP_VERSION__, counts: sums },
+    { merge: true },
+  );
+}
+export type Account = { uid: string; name: string };
+// Contas liberadas, com o nome dado no console (campo "nome"), se houver.
+export async function loadAccounts(): Promise<Account[]> {
+  if (!db) throw Error("Firebase não configurado.");
+  const snapshot = await getDocs(collection(db, "allowedUsers"));
+  return snapshot.docs.map((d) => {
+    const name: unknown = d.data().nome;
+    return {
+      uid: d.id,
+      name: typeof name === "string" ? name.trim().slice(0, 60) : "",
+    };
+  });
+}
+export async function loadUsage(
+  uid: string,
+  from: string,
+): Promise<UsageDay[]> {
+  if (!db) throw Error("Firebase não configurado.");
+  const snapshot = await getDocs(
+    query(collection(db, "users", uid, "usage"), where("day", ">=", from)),
+  );
+  return snapshot.docs.map((d) => parseUsage(d.id, d.data()));
 }

@@ -35,6 +35,7 @@ Node.js 22.12+ ou 24+. Instale com `npm install` e inicie com `npm run dev`.
 - Cópia JSON completa, com registros e lojas; restauração validada e confirmada na demonstração. Cópias antigas, sem lojas, continuam aceitas.
 - Painéis com foco contido, fechamento por Escape e retorno ao botão de origem. Painéis sobem de baixo; detalhe da peça, edição e configurações entram pela direita; nova peça sobe. Fechar, cancelar ou voltar faz o movimento inverso. Sem animação quando o sistema pede menos movimento.
 - Versão (x.y.z) mostrada no fim de Configurações; segue as regras de `AGENTS.md`.
+- Uso do app: a conta real registra, por dia, quantas vezes cada tela foi aberta, cada painel foi aberto e cada ação foi concluída (cadastro, venda, recebimento, busca, exportação etc.), as respostas aos avisos e se a abertura foi no celular ou no computador. São só contagens, sem nomes de peças nem valores; a demonstração não registra nada. A conta administradora vê, em Configurações › Uso do app, o resumo de cada conta liberada nos últimos 7, 30 ou 90 dias: telas mais abertas, o que foi feito, o que foi começado e concluído (onde a pessoa desiste), respostas aos avisos e o que ficou sem uso.
 - Endereços próprios para cada tela, que funcionam com o botão voltar e ao recarregar.
 
 A demonstração só aparece na tela de entrada em desenvolvimento (`npm run dev`), para testes; a versão publicada não a oferece. Ela grava somente nas chaves `conta-mae-demo` (registros) e `conta-mae-demo-lojas` (lojas) do navegador. Dados inválidos são preservados e bloqueiam novas gravações até uma restauração válida. Abas recebem atualizações locais e conflitos no mesmo registro são rejeitados. A restauração substitui os dados da demonstração; a interface apresenta a quantidade de registros antes da confirmação. Cópias contêm todos os dados: guarde-as em local privado.
@@ -47,13 +48,27 @@ Valores são centavos inteiros. Compra gera saída uma vez; venda só gera entra
 
 1. Criar projeto Firebase com Authentication (provedores Google e E-mail/senha), Cloud Firestore e Storage.
 2. Copiar `.env.example` para `.env.local` e preencher a configuração pública do app web.
-3. Publicar `firestore.rules` (inclui `users/UID/settings/profile`, que guarda o @ do Enjoei e se os avisos de peças sem valor de compra e de atualizar o estoque estão desativados) na aba Regras do Firestore e `storage.rules` na aba Regras do Storage. Não usar regras abertas. As regras do Storage consultam `allowedUsers` no Firestore e aceitam só imagens JPEG ou WebP de até 300 KB em `users/UID/photos`.
+3. Publicar `firestore.rules` (inclui `users/UID/settings/profile`, que guarda o @ do Enjoei e se os avisos de peças sem valor de compra e de atualizar o estoque estão desativados, e `users/UID/usage`, com as contagens de uso) na aba Regras do Firestore e `storage.rules` na aba Regras do Storage. Não usar regras abertas. As regras do Storage consultam `allowedUsers` no Firestore e aceitam só imagens JPEG ou WebP de até 300 KB em `users/UID/photos`.
 4. Adicionar localhost e o futuro domínio aos domínios autorizados do Authentication.
 5. Entrar uma vez com Google, ou criar a conta com e-mail e senha pela tela de login. A tela de conta não autorizada mostra o código (UID) com botão para copiar; ele também aparece em Authentication > Users.
 6. Pelo console, criar `allowedUsers/UID`, com um campo qualquer para materializar o documento. A existência do documento autoriza; excluí-lo revoga acesso.
 7. Reiniciar o servidor após alterar o ambiente.
 
-Cada conta acessa somente `users/UID/records`, `users/UID/stores` e, no Storage, `users/UID/photos`. As regras validam cada campo do registro da mesma forma que o aplicativo. A lista de autorizados é administrada no console. Não colocar credenciais administrativas no frontend. Publicação e vínculo com GitHub ainda não realizados.
+Cada conta acessa somente `users/UID/records`, `users/UID/stores` e, no Storage, `users/UID/photos`. Em `users/UID/usage` a conta só grava as contagens do próprio uso; quem lê é a administradora. As regras validam cada campo do registro da mesma forma que o aplicativo. A lista de autorizados é administrada no console. Não colocar credenciais administrativas no frontend. Publicação e vínculo com GitHub ainda não realizados.
+
+## Conta administradora
+
+Quem é administradora é decidido por um custom claim (`admin: true`) no Firebase Authentication, não por um documento nem pelo e-mail: as regras conferem `request.auth.token.admin`, e nenhuma conta consegue marcar a si mesma. O claim é definido fora do app, com a sessão do Google Cloud CLI de quem é dono do projeto; nenhuma chave fica no repositório nem no frontend.
+
+1. Entrar com `gcloud auth login`, usando a conta Google dona do projeto Firebase.
+2. Rodar `npm run admin -- definir EMAIL_DA_CONTA` (ou o UID). A conta precisa ter entrado no app ao menos uma vez.
+3. Sair e entrar de novo no app, ou esperar até 1 hora, quando o token é renovado. Em Configurações aparece a seção Administração.
+
+`npm run admin -- listar` mostra as administradoras e `npm run admin -- remover EMAIL_DA_CONTA` tira o acesso. O projeto vem de `.firebaserc`; a variável `FIREBASE_PROJECT` escolhe outro. O claim não aparece no console do Firebase: confira com `listar`.
+
+A administradora lê a lista `allowedUsers` e as contagens em `users/UID/usage` de todas as contas. Ela não lê registros, lojas nem fotos de outra conta, e continua precisando do próprio `allowedUsers/UID` para usar o app. Para o painel mostrar um nome em vez do começo do UID, acrescente o campo de texto `nome` ao documento `allowedUsers/UID` no console.
+
+Enquanto as regras novas não forem publicadas, o app funciona normalmente, mas as contagens são recusadas e descartadas.
 
 ## Importação de anúncios
 
@@ -61,14 +76,14 @@ O Enjoei não aceita chamadas diretas do navegador, então a leitura passa pelo 
 
 ## Emuladores locais
 
-Para testar login, Firestore e Storage sem um projeto real, use os emuladores do Firebase (Firebase CLI e Java 11+): `npx firebase-tools emulators:start` e defina `VITE_FIREBASE_EMULATORS=true` em `.env.local`. O aplicativo usa então o projeto `demo-conta-de-mae`, que não alcança dados reais. Crie `allowedUsers/UID` pela interface do emulador (http://127.0.0.1:4000). A opção só vale em `npm run dev`.
+Para testar login, Firestore e Storage sem um projeto real, use os emuladores do Firebase (Firebase CLI e Java 11+): `npx firebase-tools emulators:start` e defina `VITE_FIREBASE_EMULATORS=true` em `.env.local`. O aplicativo usa então o projeto `demo-conta-de-mae`, que não alcança dados reais. Crie `allowedUsers/UID` pela interface do emulador (http://127.0.0.1:4000). Para ver a tela de uso, edite a conta na aba Authentication da mesma interface e preencha os custom claims com `{"admin": true}`. A opção só vale em `npm run dev`.
 
 ## Verificação desta versão
 
-90 testes automatizados e compilação aprovados. Importação e atualização pelo perfil testadas no navegador com anúncios públicos do Enjoei, na demonstração, com uma peça fictícia vendida. Teste no navegador (demonstração, 390 px e desktop): registro de venda, recebimento, edição com validação, desfazer venda, despesa avulsa, filtro mês a mês, escolha de período e retorno do foco ao fechar painéis. Layout inspecionado em larguras de celular e desktop. Dados utilizados foram fictícios, em uma demonstração separada.
+123 testes automatizados e compilação aprovados. Na 1.3.0, o registro de uso e a tela Uso do app foram testados no navegador (celular de 375 px e computador de 1280 px), na demonstração, com um desvio temporário que simulava a conta administradora e o envio das contagens; o script `npm run admin` foi exercitado contra um serviço simulado. As regras novas e o custom claim não foram testados contra o projeto real nem contra os emuladores. Importação e atualização pelo perfil testadas no navegador com anúncios públicos do Enjoei, na demonstração, com uma peça fictícia vendida. Teste no navegador (demonstração, 390 px e desktop): registro de venda, recebimento, edição com validação, desfazer venda, despesa avulsa, filtro mês a mês, escolha de período e retorno do foco ao fechar painéis. Layout inspecionado em larguras de celular e desktop. Dados utilizados foram fictícios, em uma demonstração separada.
 
 A auditoria de dependências encontrou uma vulnerabilidade transitiva no gRPC utilizado pelo SDK Firebase em Node. Um override compatível dentro da versão principal 1 seleciona a versão corrigida; a instalação passou a reportar zero vulnerabilidades. O aplicativo web não executa um servidor gRPC.
 
 ## Limites atuais
 
-A importação e a atualização dependem do formato público dos anúncios e da busca de lojas do Enjoei e podem parar se o site mudar; uma loja de férias não mostra anúncios, e a atualização avisa em vez de perguntar sobre cada peça. O @ informado no cadastro fica no aparelho até a conta ser liberada. Login real (Google e e-mail/senha), envio de fotos ao Storage e regras do Firebase não foram validados contra um projeto configurado nem contra os emuladores. Gravações no Firestore usam transação e recusam salvar quando o registro mudou em outro aparelho; por isso exigem conexão. Exclusões não têm lixeira; baixe cópias antes de remover dados. A restauração para a nuvem não está disponível. Sem parcelas ou operação offline real. A cópia JSON guarda os caminhos das fotos, não as imagens. O manifesto web inicial não garante instalação em todos os dispositivos. O pacote de produção ainda inclui o SDK Firebase no carregamento inicial.
+As contagens de uso são enviadas em lotes, 15 segundos depois do primeiro evento pendente e ao sair da tela: se o app for fechado nesse intervalo, o último lote pode se perder. Uma gravação recusada interrompe o registro até a próxima abertura. A atualização pelo Enjoei conta como uma ação só, sem somar cada peça trazida. O painel de uso lê os dados ao ser aberto, sem atualização ao vivo, e não tem nada de antes da versão 1.3.0. A importação e a atualização dependem do formato público dos anúncios e da busca de lojas do Enjoei e podem parar se o site mudar; uma loja de férias não mostra anúncios, e a atualização avisa em vez de perguntar sobre cada peça. O @ informado no cadastro fica no aparelho até a conta ser liberada. Login real (Google e e-mail/senha), envio de fotos ao Storage e regras do Firebase não foram validados contra um projeto configurado nem contra os emuladores. Gravações no Firestore usam transação e recusam salvar quando o registro mudou em outro aparelho; por isso exigem conexão. Exclusões não têm lixeira; baixe cópias antes de remover dados. A restauração para a nuvem não está disponível. Sem parcelas ou operação offline real. A cópia JSON guarda os caminhos das fotos, não as imagens. O manifesto web inicial não garante instalação em todos os dispositivos. O pacote de produção ainda inclui o SDK Firebase no carregamento inicial.

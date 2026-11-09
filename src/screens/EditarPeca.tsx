@@ -15,6 +15,7 @@ import { BackPill, Hero, MoneyField, Preview, Section } from "../ui";
 import { PhotoEditor } from "../PhotoViews";
 import { type PhotoItem, MAX_PHOTOS } from "../photos";
 import ImportDialog, { type ImportResult } from "../ImportDialog";
+import { track } from "../usage";
 import {
   type Place,
   ListingField,
@@ -82,6 +83,7 @@ export default function EditarPeca({
   }, [problem, error]);
   // Preenche o que veio do anúncio; o resto do formulário fica como está.
   const applyImport = (r: ImportResult) => {
+    track("anuncio_importado");
     if (r.title) setName(r.title);
     if (r.site.id === "enjoei") setEnjoeiId(r.id);
     if (r.price !== null) setListPrice(fieldValue(r.price));

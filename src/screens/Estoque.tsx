@@ -39,6 +39,7 @@ import {
   Tag,
 } from "../ui";
 import { days, inStock } from "../text";
+import { track } from "../usage";
 type StockTab = "venda" | "vendidas";
 type StockView = "lista" | "grade";
 const views: StockView[] = ["lista", "grade"];
@@ -258,7 +259,11 @@ export default function Estoque({
               aria-label="Buscar uma peça"
               placeholder="Buscar peça"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                // Uma busca conta ao começar a digitar, não a cada letra.
+                if (!search && e.target.value) track("busca");
+                setSearch(e.target.value);
+              }}
             />
           </label>
           <div className="hero-switch" role="group" aria-label="Mostrar">

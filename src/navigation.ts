@@ -8,7 +8,8 @@ export type Route =
   | { name: "peca"; id: string }
   | { name: "editar"; id?: string }
   | { name: "configuracoes" }
-  | { name: "lojas" };
+  | { name: "lojas" }
+  | { name: "uso" };
 export const tabs: Tab[] = ["resumo", "estoque", "movimentacoes"];
 const sections: StockSection[] = ["a-venda", "a-receber", "vendidas"];
 // Rotas ficam no fragmento do endereço para sobreviver a recarregamentos
@@ -24,6 +25,7 @@ export function parseRoute(hash: string): Route {
     case "movimentacoes":
     case "configuracoes":
     case "lojas":
+    case "uso":
       return { name };
     case "peca":
       return id ? { name, id } : { name: "estoque" };
@@ -51,6 +53,7 @@ function place(r: Route): { depth: number; motion: Motion | null } {
     case "configuracoes":
       return { depth: 1, motion: "right" };
     case "lojas":
+    case "uso":
       return { depth: 2, motion: "right" };
     case "editar":
       return r.id ? { depth: 2, motion: "right" } : { depth: 1, motion: "up" };

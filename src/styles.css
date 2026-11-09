@@ -3177,3 +3177,74 @@ fieldset.plain > legend {
     animation: none;
   }
 }
+
+/* Uso do app (administradora) */
+.usage-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.usage-list {
+  margin: 0;
+  padding: 4px 16px;
+  list-style: none;
+}
+.usage-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--divider);
+}
+.usage-list li:first-child {
+  border-top: 0;
+}
+.usage-name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+}
+.usage-name small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.usage-list strong {
+  font: 800 16px var(--nunito);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+/* Barra a partir da esquerda: reta na base, arredondada na ponta. */
+.usage-bar {
+  grid-column: 1 / -1;
+  display: block;
+  height: 8px;
+}
+.usage-bar > span {
+  display: block;
+  height: 100%;
+  min-width: 3px;
+  border-radius: 0 4px 4px 0;
+  background: var(--primary);
+}
+/* Proporção de um total: a barra corre dentro de um trilho. */
+.usage-bar.meter {
+  border-radius: 4px;
+  background: var(--primary-soft);
+  overflow: hidden;
+}
+.usage-bar.meter > span {
+  min-width: 0;
+  border-radius: 0;
+}
+.usage-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 16px;
+}

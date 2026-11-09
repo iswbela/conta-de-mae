@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import {
   AtSign,
   BellOff,
+  ChartNoAxesColumn,
   RefreshCw,
   ChevronRight,
   Download,
@@ -50,6 +51,8 @@ export default function Configuracoes({
   google,
   storeCount,
   onStores,
+  admin,
+  onUsage,
   enjoei,
   onSaveEnjoei,
   reminders,
@@ -68,6 +71,8 @@ export default function Configuracoes({
   google: boolean;
   storeCount: number;
   onStores: () => void;
+  admin: boolean;
+  onUsage: () => void;
   enjoei: string;
   onSaveEnjoei: (handle: string) => Promise<boolean>;
   reminders: { cost: boolean; stock: boolean };
@@ -234,6 +239,28 @@ export default function Configuracoes({
             Cópias contêm todos os dados: guarde-as em local privado.
           </p>
         </Section>
+        {admin && (
+          <Section
+            id="sec-admin"
+            title="Administração"
+            description="Só a sua conta vê esta parte."
+          >
+            <div className="card">
+              <button type="button" className="settings-row" onClick={onUsage}>
+                <span className="settings-icon" aria-hidden="true">
+                  <ChartNoAxesColumn size={20} />
+                </span>
+                <span className="row-main">
+                  <span className="row-title">Uso do app</span>
+                  <span className="row-sub">
+                    O que cada conta mais usa e onde desiste
+                  </span>
+                </span>
+                <ChevronRight size={20} aria-hidden="true" className="muted" />
+              </button>
+            </div>
+          </Section>
+        )}
         <Section id="sec-conta" title="Conta">
           <div className="card">
             <div className="settings-row static">
