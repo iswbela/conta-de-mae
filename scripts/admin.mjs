@@ -5,14 +5,9 @@
 //   npm run admin -- listar
 //   npm run admin -- definir EMAIL_OU_UID
 //   npm run admin -- remover EMAIL_OU_UID
-import { execSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { accessToken, fail, project } from "./credencial.mjs";
 
 const [action, target] = process.argv.slice(2);
-const fail = (message) => {
-  console.error(message);
-  process.exit(1);
-};
 if (
   !["listar", "definir", "remover"].includes(action) ||
   (action !== "listar" && !target)
@@ -21,25 +16,6 @@ if (
     "Uso:\n  npm run admin -- listar\n  npm run admin -- definir EMAIL_OU_UID\n  npm run admin -- remover EMAIL_OU_UID",
   );
 
-const project =
-  process.env.FIREBASE_PROJECT ||
-  JSON.parse(readFileSync(new URL("../.firebaserc", import.meta.url), "utf8"))
-    .projects.default;
-
-function accessToken() {
-  if (process.env.GOOGLE_OAUTH_ACCESS_TOKEN)
-    return process.env.GOOGLE_OAUTH_ACCESS_TOKEN;
-  try {
-    return execSync("gcloud auth print-access-token", {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    }).trim();
-  } catch {
-    fail(
-      "Não foi possível obter a credencial. Instale o Google Cloud CLI e entre com `gcloud auth login`, usando a conta Google dona do projeto Firebase.",
-    );
-  }
-}
 const token = accessToken();
 
 async function call(path, body) {

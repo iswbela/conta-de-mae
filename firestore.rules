@@ -78,41 +78,58 @@ service cloud.firestore {
   match /allowedUsers/{uid} {
    allow read: if admin();
   }
-  function counter(c, k) {
-   return !(k in c) || (c[k] is int && c[k] >= 0);
-  }
   // Espelha usageEvents em src/usage.ts: contagens por dia, sem nomes nem
-  // valores. Eventos novos entram nas duas listas abaixo; retirar um faria as
-  // gravações de um dia que já o tem serem recusadas.
+  // valores. As regras avaliam no máximo 1000 expressões por pedido e esta
+  // conferência cresce com o número de eventos: por isso os grupos e só o
+  // tipo de cada valor (o painel ignora o que não for contagem positiva).
+  // Desta forma cabem cerca de 80 eventos; `npm run regras` confere. Um
+  // evento novo entra na lista e num grupo. Retirar um faria as gravações
+  // de um dia que já o tem serem recusadas.
+  function knownCounts(c) {
+   return c.keys().hasOnly([
+    'abertura_celular','abertura_computador',
+    'tela_resumo','tela_estoque','tela_movimentacoes','tela_peca','tela_nova_peca','tela_editar_peca','tela_configuracoes','tela_lojas',
+    'painel_venda','painel_recebimento','painel_avulso','painel_enjoei','painel_custos',
+    'aviso_custos','aviso_custos_aceito','aviso_custos_adiado','aviso_estoque','aviso_estoque_aceito','aviso_estoque_adiado',
+    'peca_criada','peca_editada','peca_excluida','venda_registrada','venda_desfeita','recebimento','custo_informado','foto_adicionada',
+    'avulso_salvo','avulso_excluido','anuncio_importado','enjoei_atualizado','loja_salva','exportacao','copia_baixada','busca','periodo_alterado',
+    'erro_exibido']);
+  }
+  function screenCounts(c) {
+   return c.get('abertura_celular', 0) is int && c.get('abertura_computador', 0) is int
+    && c.get('tela_resumo', 0) is int && c.get('tela_estoque', 0) is int
+    && c.get('tela_movimentacoes', 0) is int && c.get('tela_peca', 0) is int
+    && c.get('tela_nova_peca', 0) is int && c.get('tela_editar_peca', 0) is int
+    && c.get('tela_configuracoes', 0) is int && c.get('tela_lojas', 0) is int;
+  }
+  function panelCounts(c) {
+   return c.get('painel_venda', 0) is int && c.get('painel_recebimento', 0) is int
+    && c.get('painel_avulso', 0) is int && c.get('painel_enjoei', 0) is int
+    && c.get('painel_custos', 0) is int
+    && c.get('aviso_custos', 0) is int && c.get('aviso_custos_aceito', 0) is int
+    && c.get('aviso_custos_adiado', 0) is int
+    && c.get('aviso_estoque', 0) is int && c.get('aviso_estoque_aceito', 0) is int
+    && c.get('aviso_estoque_adiado', 0) is int;
+  }
+  function actionCounts(c) {
+   return c.get('peca_criada', 0) is int && c.get('peca_editada', 0) is int
+    && c.get('peca_excluida', 0) is int && c.get('venda_registrada', 0) is int
+    && c.get('venda_desfeita', 0) is int && c.get('recebimento', 0) is int
+    && c.get('custo_informado', 0) is int && c.get('foto_adicionada', 0) is int
+    && c.get('avulso_salvo', 0) is int && c.get('avulso_excluido', 0) is int
+    && c.get('anuncio_importado', 0) is int && c.get('enjoei_atualizado', 0) is int
+    && c.get('loja_salva', 0) is int && c.get('exportacao', 0) is int
+    && c.get('copia_baixada', 0) is int && c.get('busca', 0) is int
+    && c.get('periodo_alterado', 0) is int && c.get('erro_exibido', 0) is int;
+  }
   function validUsage(u, id) {
    return u.keys().hasAll(['day','counts'])
     && u.keys().hasOnly(['day','counts','version'])
     && day(id) && u.day == id
     && (!('version' in u) || text(u.version, 20))
     && u.counts is map
-    && u.counts.keys().hasOnly([
-     'abertura_celular','abertura_computador',
-     'tela_resumo','tela_estoque','tela_movimentacoes','tela_peca','tela_nova_peca','tela_editar_peca','tela_configuracoes','tela_lojas',
-     'painel_venda','painel_recebimento','painel_avulso','painel_enjoei','painel_custos',
-     'aviso_custos','aviso_custos_aceito','aviso_custos_adiado','aviso_estoque','aviso_estoque_aceito','aviso_estoque_adiado',
-     'peca_criada','peca_editada','peca_excluida','venda_registrada','venda_desfeita','recebimento','custo_informado','foto_adicionada',
-     'avulso_salvo','avulso_excluido','anuncio_importado','enjoei_atualizado','loja_salva','exportacao','copia_baixada','busca','periodo_alterado',
-     'erro_exibido'])
-    && counter(u.counts,'abertura_celular') && counter(u.counts,'abertura_computador')
-    && counter(u.counts,'tela_resumo') && counter(u.counts,'tela_estoque') && counter(u.counts,'tela_movimentacoes')
-    && counter(u.counts,'tela_peca') && counter(u.counts,'tela_nova_peca') && counter(u.counts,'tela_editar_peca')
-    && counter(u.counts,'tela_configuracoes') && counter(u.counts,'tela_lojas')
-    && counter(u.counts,'painel_venda') && counter(u.counts,'painel_recebimento') && counter(u.counts,'painel_avulso')
-    && counter(u.counts,'painel_enjoei') && counter(u.counts,'painel_custos')
-    && counter(u.counts,'aviso_custos') && counter(u.counts,'aviso_custos_aceito') && counter(u.counts,'aviso_custos_adiado')
-    && counter(u.counts,'aviso_estoque') && counter(u.counts,'aviso_estoque_aceito') && counter(u.counts,'aviso_estoque_adiado')
-    && counter(u.counts,'peca_criada') && counter(u.counts,'peca_editada') && counter(u.counts,'peca_excluida')
-    && counter(u.counts,'venda_registrada') && counter(u.counts,'venda_desfeita') && counter(u.counts,'recebimento')
-    && counter(u.counts,'custo_informado') && counter(u.counts,'foto_adicionada')
-    && counter(u.counts,'avulso_salvo') && counter(u.counts,'avulso_excluido') && counter(u.counts,'anuncio_importado')
-    && counter(u.counts,'enjoei_atualizado') && counter(u.counts,'loja_salva') && counter(u.counts,'exportacao')
-    && counter(u.counts,'copia_baixada') && counter(u.counts,'busca') && counter(u.counts,'periodo_alterado')
-    && counter(u.counts,'erro_exibido');
+    && knownCounts(u.counts) && screenCounts(u.counts)
+    && panelCounts(u.counts) && actionCounts(u.counts);
   }
   // Uso do app. A dona da conta só grava; quem lê é a administradora.
   match /users/{uid}/usage/{id} {

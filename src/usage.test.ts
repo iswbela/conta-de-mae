@@ -244,15 +244,16 @@ describe("resumo do período", () => {
 });
 describe("regras do Firestore", () => {
   // As regras só aceitam os eventos que conhecem: a lista de chaves e a
-  // conferência de cada valor precisam acompanhar usageEvents.
+  // conferência de cada valor precisam acompanhar usageEvents. Se elas
+  // ainda cabem no limite de expressões, quem confere é `npm run regras`.
   it("conhecem todos os eventos, e só eles", () => {
     const rules = readFileSync("firestore.rules", "utf8");
-    const named = [...rules.matchAll(/counter\(u\.counts,'([a-z_]+)'\)/g)].map(
+    const named = [...rules.matchAll(/c\.get\('([a-z_]+)', 0\) is int/g)].map(
       (m) => m[1],
     );
     expect(named.sort()).toEqual([...usageEvents].sort());
     const listed = rules
-      .slice(rules.indexOf("u.counts.keys().hasOnly(["))
+      .slice(rules.indexOf("c.keys().hasOnly(["))
       .split("])")[0]
       .match(/'[a-z_]+'/g)!
       .map((k) => k.slice(1, -1));
