@@ -2641,3 +2641,139 @@ fieldset.plain > legend {
   background: var(--divider);
   color: var(--text-2);
 }
+
+/* Animações: painéis sobem de baixo; detalhe, edição e configurações entram
+   pela direita; nova peça sobe. Voltar ou cancelar faz o caminho inverso
+   com uma cópia do que saiu (src/motion.ts). */
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes slide-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes enter-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes leave-right {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+.sheet[open] {
+  animation: sheet-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.sheet[open]::backdrop {
+  animation: fade-in 0.3s ease;
+}
+.sheet-ghost {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 100;
+}
+.sheet-ghost-veil {
+  position: absolute;
+  inset: 0;
+  background: rgb(125 138 128 / 0.6);
+  animation: fade-out 0.25s ease forwards;
+}
+.sheet.sheet-ghost-panel {
+  position: absolute;
+  bottom: 0;
+  margin: 0;
+  max-height: none;
+  overflow: hidden;
+  animation: slide-down 0.25s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+.stage.enter-right,
+.stage.enter-up {
+  position: relative;
+  z-index: 1;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+  box-shadow: 0 0 32px rgb(24 44 36 / 0.18);
+}
+.stage.enter-right {
+  animation: enter-right 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.stage.enter-up {
+  animation: sheet-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.screen-ghost {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.screen-ghost .stage {
+  max-width: 560px;
+  min-height: 100dvh;
+  margin-left: auto;
+  margin-right: auto;
+  background: var(--bg);
+}
+.screen-ghost.under {
+  z-index: 0;
+}
+.screen-ghost.under::after,
+.screen-ghost[class*="leave-"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(24 44 36 / 0.14);
+}
+.screen-ghost.under::after {
+  animation: fade-in 0.3s ease;
+}
+.screen-ghost[class*="leave-"] {
+  z-index: 30;
+}
+.screen-ghost[class*="leave-"]::before {
+  animation: fade-out 0.26s ease forwards;
+}
+.screen-ghost-frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.screen-ghost[class*="leave-"] .stage {
+  box-shadow: 0 0 32px rgb(24 44 36 / 0.18);
+}
+.screen-ghost.leave-right > .screen-ghost-frame {
+  animation: leave-right 0.26s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+.screen-ghost.leave-down > .screen-ghost-frame {
+  animation: slide-down 0.26s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet[open],
+  .sheet[open]::backdrop,
+  .stage.enter-right,
+  .stage.enter-up {
+    animation: none;
+  }
+}

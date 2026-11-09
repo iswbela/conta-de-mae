@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { sheetLeave } from "./motion";
 // Painel inferior sobre <dialog>: foco contido, Escape fecha e o foco volta
 // ao botão que abriu o painel. Fica no fim do <body>, para que um painel
 // aberto de dentro de um formulário não crie formulários aninhados.
@@ -22,6 +23,7 @@ export default function Dialog({
   useEffect(() => {
     const dialog = ref.current!;
     const focus = document.activeElement as HTMLElement | null;
+    const opened = performance.now();
     dialog.showModal();
     // Em telas de toque, abrir o teclado de imediato cobriria o painel.
     const field = matchMedia("(pointer: fine)").matches
@@ -33,6 +35,8 @@ export default function Dialog({
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
+      // O modo estrito monta e desmonta de imediato: isso não é fechar.
+      if (performance.now() - opened > 100) sheetLeave(dialog);
       dialog.close();
       document.body.style.overflow = overflow;
       focus?.focus();

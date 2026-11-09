@@ -3,6 +3,7 @@ import type { Connect, Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { handleImport } from "./src/importarServidor.ts";
+import pkg from "./package.json" with { type: "json" };
 // /api/importar em npm run dev e npm run preview. Na publicação, o mesmo
 // tratamento roda em api/importar.ts, função da Vercel.
 const importMiddleware: Connect.NextHandleFunction = async (req, res) => {
@@ -29,5 +30,7 @@ const importApi: Plugin = {
 };
 export default defineConfig({
   plugins: [react(), tailwindcss(), importApi],
+  // Versão do package.json, mostrada em Configurações.
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   test: { include: ["src/**/*.test.ts"] },
 });

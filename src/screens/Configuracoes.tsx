@@ -253,6 +253,9 @@ export default function Configuracoes({
             </button>
           </div>
         </Section>
+        <p className="footnote center">
+          Conta de Mãe · versão {__APP_VERSION__}
+        </p>
       </main>
     </>
   );

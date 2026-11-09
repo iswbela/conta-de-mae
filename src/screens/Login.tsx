@@ -265,12 +265,15 @@ export default function Login({ onDemo }: { onDemo: () => void }) {
       {emulated && (
         <p className="login-note">Emuladores locais do Firebase ativos.</p>
       )}
-      <p className="login-demo">
-        Quer conhecer antes?
-        <button type="button" className="link-button strong" onClick={onDemo}>
-          Ver demonstração
-        </button>
-      </p>
+      {/* A demonstração fica só no ambiente de desenvolvimento, para testes. */}
+      {import.meta.env.DEV && (
+        <p className="login-demo">
+          Desenvolvimento:
+          <button type="button" className="link-button strong" onClick={onDemo}>
+            Ver demonstração
+          </button>
+        </p>
+      )}
     </BrandShell>
   );
 }

@@ -32,10 +32,11 @@ Node.js 22.12+ ou 24+. Instale com `npm install` e inicie com `npm run dev`.
 - Na primeira abertura após a atualização, os textos de origem e canal já registrados viram lojas vinculadas às peças; os textos continuam guardados.
 - Exportação CSV de peças (em Configurações) e de movimentações, com proteção contra fórmulas.
 - Cópia JSON completa, com registros e lojas; restauração validada e confirmada na demonstração. Cópias antigas, sem lojas, continuam aceitas.
-- Painéis com foco contido, fechamento por Escape e retorno ao botão de origem.
+- Painéis com foco contido, fechamento por Escape e retorno ao botão de origem. Painéis sobem de baixo; detalhe da peça, edição e configurações entram pela direita; nova peça sobe. Fechar, cancelar ou voltar faz o movimento inverso. Sem animação quando o sistema pede menos movimento.
+- Versão (x.y.z) mostrada no fim de Configurações; segue as regras de `AGENTS.md`.
 - Endereços próprios para cada tela, que funcionam com o botão voltar e ao recarregar.
 
-A demonstração grava somente nas chaves `conta-mae-demo` (registros) e `conta-mae-demo-lojas` (lojas) do navegador. Dados inválidos são preservados e bloqueiam novas gravações até uma restauração válida. Abas recebem atualizações locais e conflitos no mesmo registro são rejeitados. A restauração substitui os dados da demonstração; a interface apresenta a quantidade de registros antes da confirmação. Cópias contêm todos os dados: guarde-as em local privado.
+A demonstração só aparece na tela de entrada em desenvolvimento (`npm run dev`), para testes; a versão publicada não a oferece. Ela grava somente nas chaves `conta-mae-demo` (registros) e `conta-mae-demo-lojas` (lojas) do navegador. Dados inválidos são preservados e bloqueiam novas gravações até uma restauração válida. Abas recebem atualizações locais e conflitos no mesmo registro são rejeitados. A restauração substitui os dados da demonstração; a interface apresenta a quantidade de registros antes da confirmação. Cópias contêm todos os dados: guarde-as em local privado.
 
 ## Regras financeiras
 

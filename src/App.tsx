@@ -54,6 +54,7 @@ import Configuracoes from "./screens/Configuracoes";
 import Lojas from "./screens/Lojas";
 import Login, { BrandShell, PENDING_ENJOEI_KEY } from "./screens/Login";
 import EnjoeiSyncDialog from "./EnjoeiSyncDialog";
+import ScreenStage from "./ScreenStage";
 import {
   type PhotoItem,
   PhotoContext,
@@ -757,7 +758,7 @@ export default function App() {
   return (
     <PhotoContext.Provider value={photos}>
       <div className="app">
-        {screen}
+        <ScreenStage route={route}>{screen}</ScreenStage>
         {isTab && (
           <>
             {route.name === "movimentacoes" ? (

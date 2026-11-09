@@ -42,6 +42,45 @@ export function routeHash(route: Route) {
         : undefined;
   return "#/" + route.name + (param ? "/" + encodeURIComponent(param) : "");
 }
+// Como cada tela entra: pela direita (detalhe, edição, configurações) ou de
+// baixo (nova peça). As abas ficam no nível 0.
+export type Motion = "right" | "up";
+function place(r: Route): { depth: number; motion: Motion | null } {
+  switch (r.name) {
+    case "peca":
+    case "configuracoes":
+      return { depth: 1, motion: "right" };
+    case "lojas":
+      return { depth: 2, motion: "right" };
+    case "editar":
+      return r.id ? { depth: 2, motion: "right" } : { depth: 1, motion: "up" };
+    default:
+      return { depth: 0, motion: null };
+  }
+}
+// Abrir uma tela mais funda anima a que entra; voltar anima a que sai, no
+// sentido inverso. Nova peça salva vira a peça: a edição desce.
+export function transition(
+  from: Route,
+  to: Route,
+): { open: boolean; motion: Motion } | null {
+  if (routeHash(from) === routeHash(to)) return null;
+  const a = place(from),
+    b = place(to);
+  if (b.depth > a.depth && b.motion) return { open: true, motion: b.motion };
+  if (b.depth < a.depth && a.motion) return { open: false, motion: a.motion };
+  if (a.motion === "up") return { open: false, motion: "up" };
+  if (b.motion === "up") return { open: true, motion: "up" };
+  return null;
+}
+// Rolagem de antes de go() levar a página ao topo, para a tela que sai
+// continuar onde estava durante a animação. Vale só logo após a troca.
+let scrolled: { y: number; at: number } | null = null;
+export function takeScrollBefore() {
+  const y = scrolled && performance.now() - scrolled.at < 200 ? scrolled.y : 0;
+  scrolled = null;
+  return y;
+}
 // Navegação por estado + History API. A profundidade guardada no histórico
 // indica se "voltar" ainda está dentro do aplicativo.
 export function useRoute() {
@@ -57,6 +96,7 @@ export function useRoute() {
     const depth = (history.state?.depth ?? 0) + (replace ? 0 : 1);
     if (replace) history.replaceState({ depth }, "", routeHash(next));
     else history.pushState({ depth }, "", routeHash(next));
+    scrolled = { y: window.scrollY, at: performance.now() };
     setRoute(next);
     window.scrollTo(0, 0);
   };
