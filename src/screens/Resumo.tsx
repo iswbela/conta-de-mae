@@ -16,6 +16,7 @@ import {
   daysBetween,
   groupStock,
   inPeriod,
+  missingCost,
   money,
   movementLabel,
   movements,
@@ -31,6 +32,7 @@ import { type Route } from "../navigation";
 import {
   type PeriodChoice,
   Hero,
+  MissingCostCard,
   MoneyRow,
   MoreRow,
   PeriodChips,
@@ -50,6 +52,7 @@ export default function Resumo({
   onPeriod,
   go,
   onOpenMovement,
+  onReviewCosts,
   banner,
 }: {
   records: Record[];
@@ -58,6 +61,7 @@ export default function Resumo({
   onPeriod: (p: PeriodChoice) => void;
   go: (r: Route) => void;
   onOpenMovement: (m: Movement) => void;
+  onReviewCosts: () => void;
   banner?: ReactNode;
 }) {
   const now = today();
@@ -74,6 +78,7 @@ export default function Resumo({
   const oldest = stock.forSale
     .filter((r) => stale(r, now))
     .sort((a, b) => a.date.localeCompare(b.date))[0];
+  const noCost = missingCost(records).length;
   const recent = movements(records)
     .filter((m) => inPeriod(m.date, period))
     .slice(0, 3);
@@ -178,7 +183,7 @@ export default function Resumo({
       </Hero>
       <main className="screen">
         {banner}
-        {(stock.pending.length > 0 || oldest) && (
+        {(stock.pending.length > 0 || oldest || noCost > 0) && (
           <Section
             id="sec-atencao"
             title="Precisa de atenção"
@@ -258,6 +263,9 @@ export default function Resumo({
                     />
                   </button>
                 </div>
+              )}
+              {noCost > 0 && (
+                <MissingCostCard count={noCost} onOpen={onReviewCosts} />
               )}
               {oldest && (
                 <button

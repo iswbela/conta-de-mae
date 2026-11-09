@@ -12,6 +12,7 @@ import {
   Info,
   Package,
   Plus,
+  Tag as TagIcon,
 } from "lucide-react";
 import Dialog from "./Dialog";
 import {
@@ -134,6 +135,38 @@ export function Thumb({
     <span className={"thumb " + tone} role="img" aria-label="Sem foto">
       <ImageIcon size={22} strokeWidth={1.75} aria-hidden="true" />
     </span>
+  );
+}
+// Peças sem valor de compra: abre a revisão uma a uma.
+export function MissingCostCard({
+  count,
+  onOpen,
+}: {
+  count: number;
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="attention-card amber"
+      aria-haspopup="dialog"
+      onClick={onOpen}
+    >
+      <span className="attention-icon" aria-hidden="true">
+        <TagIcon size={20} strokeWidth={2} />
+      </span>
+      <span className="attention-text">
+        <span>Sem valor de compra</span>
+        <strong>{count === 1 ? "1 peça" : `${count} peças`}</strong>
+        <small>Informe quanto pagou ou marque que já tinha</small>
+      </span>
+      <ChevronRight
+        className="attention-go"
+        size={20}
+        strokeWidth={2.2}
+        aria-hidden="true"
+      />
+    </button>
   );
 }
 export function Tag({ tone, children }: { tone: Tone; children: ReactNode }) {

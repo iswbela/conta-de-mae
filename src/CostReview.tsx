@@ -10,30 +10,35 @@ import {
   purchasePlace,
 } from "./domain";
 import { MoneyField, Thumb } from "./ui";
-// Data do último aviso, por conta, só neste aparelho.
+// Dia em que a pessoa pediu para lembrar amanhã, por conta e só neste
+// navegador: em outro navegador o aviso aparece de novo.
 export const reviewKey = (owner: string) => `conta-mae-revisao-custos-${owner}`;
 const pieces = (n: number) => (n === 1 ? "1 peça" : `${n} peças`);
-type Phase = "notice" | "review" | "done";
+export type Phase = "notice" | "review" | "done";
 // Aviso diário das peças sem valor de compra e revisão uma a uma: a pessoa
 // informa quanto pagou ou marca que já tinha a peça.
 export default function CostReview({
   ids,
+  start = "notice",
   records,
   stores,
   busy,
   saveError,
   onSave,
+  onSnooze,
   onClose,
 }: {
   ids: string[];
+  start?: Phase;
   records: Record[];
   stores: Store[];
   busy: boolean;
   saveError: string;
   onSave: (r: Record, previous: Record) => Promise<boolean>;
+  onSnooze: () => void;
   onClose: () => void;
 }) {
-  const [phase, setPhase] = useState<Phase>("notice"),
+  const [phase, setPhase] = useState<Phase>(start),
     [index, setIndex] = useState(0),
     [value, setValue] = useState(""),
     [historical, setHistorical] = useState(false),
@@ -130,12 +135,13 @@ export default function CostReview({
           >
             Revisar agora
           </button>
-          <button type="button" className="button secondary" onClick={onClose}>
+          <button type="button" className="button secondary" onClick={onSnooze}>
             Lembrar amanhã
           </button>
         </div>
         <p className="footnote center">
-          Este aviso aparece só uma vez por dia.
+          As peças também aparecem no Resumo e no Estoque. Para não ver este
+          aviso, desative o lembrete em Configurações.
         </p>
       </Dialog>
     );
@@ -151,7 +157,7 @@ export default function CostReview({
           <h3>{nothing ? "Fica para depois" : "Prontinho!"}</h3>
           <p>
             {nothing
-              ? "Nenhuma peça foi alterada. O aviso volta amanhã."
+              ? "Nenhuma peça foi alterada. Elas continuam no Resumo e no Estoque."
               : "O Resumo já considera o que você informou."}
           </p>
         </div>
@@ -186,7 +192,7 @@ export default function CostReview({
                 {result.skipped === 1
                   ? "1 pulada"
                   : `${result.skipped} puladas`}
-                <small>Volta no aviso de amanhã.</small>
+                <small>Continua no Resumo e no Estoque.</small>
               </span>
             </li>
           )}

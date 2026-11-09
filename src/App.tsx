@@ -13,6 +13,7 @@ import {
 import { accessDenied, cloudMessage } from "./firebaseErrors";
 import {
   type Movement,
+  type Profile,
   type Record,
   type Store,
   exportPieces,
@@ -25,7 +26,7 @@ import {
 import Dialog from "./Dialog";
 import SaleDialog, { ReceiveDialog } from "./SaleDialog";
 import AvulsoDialog from "./AvulsoDialog";
-import CostReview, { reviewKey } from "./CostReview";
+import CostReview, { type Phase, reviewKey } from "./CostReview";
 import {
   DEMO_KEY,
   DEMO_PROFILE_KEY,
@@ -85,7 +86,7 @@ type Sheet =
   | { type: "sale" | "receive"; record: Record }
   | { type: "avulso"; record: Record; isNew: boolean }
   | { type: "enjoei" }
-  | { type: "review"; ids: string[] };
+  | { type: "review"; ids: string[]; start?: Phase };
 export default function App() {
   const [uid, setUid] = useState(""),
     [email, setEmail] = useState(""),
@@ -96,6 +97,7 @@ export default function App() {
     [records, setRecords] = useState<Record[]>([]),
     [stores, setStores] = useState<Store[]>([]),
     [enjoei, setEnjoei] = useState(""),
+    [reminderOff, setReminderOff] = useState(false),
     [profileLoaded, setProfileLoaded] = useState(false),
     [loaded, setLoaded] = useState({ records: false, stores: false }),
     [draft, setDraft] = useState<Record | null>(null),
@@ -119,6 +121,9 @@ export default function App() {
   const photos = demo ? demoPhotos : cloudPhotos;
   const photoOwner = demo ? null : uid;
   const migrated = useRef(false);
+  // Conta e dia em que o aviso de peças sem valor de compra já foi conferido
+  // nesta abertura do app: fechado pelo X, só volta ao recarregar.
+  const offered = useRef("");
   const openSheet = (next: Sheet) => {
     if ("record" in next)
       original.current = records.find((x) => x.id === next.record.id);
@@ -142,15 +147,19 @@ export default function App() {
     setRecords([]);
     setStores([]);
     setEnjoei("");
+    setReminderOff(false);
     setProfileLoaded(false);
     setLoaded({ records: false, stores: false });
     migrated.current = false;
     if (demo) {
       try {
-        setEnjoei(parseProfile(localStorage.getItem(DEMO_PROFILE_KEY)).enjoei);
+        const p = parseProfile(localStorage.getItem(DEMO_PROFILE_KEY));
+        setEnjoei(p.enjoei);
+        setReminderOff(!!p.costReminderOff);
       } catch {
         // Perfil inválido na demonstração: começa vazio.
       }
+      setProfileLoaded(true);
       const read = () => {
         try {
           setRecords(parseRecords(localStorage.getItem(DEMO_KEY) || "[]"));
@@ -207,6 +216,7 @@ export default function App() {
       uid,
       (p) => {
         setEnjoei(p.enjoei);
+        setReminderOff(!!p.costReminderOff);
         setProfileLoaded(true);
       },
       fail,
@@ -264,23 +274,50 @@ export default function App() {
     document.addEventListener("visibilitychange", check);
     return () => document.removeEventListener("visibilitychange", check);
   }, []);
-  // Na primeira abertura do dia, oferece revisar as peças sem valor de
-  // compra. A conferência fica marcada mesmo sem pendências.
+  // Ao abrir o app, oferece revisar as peças sem valor de compra, a não ser
+  // que o lembrete esteja desativado ou que neste navegador a pessoa tenha
+  // pedido para lembrar amanhã. Confere uma vez por abertura e por dia.
   useEffect(() => {
     const owner = demo ? "demo" : uid;
-    if (!owner || !loaded.records || loadFailed || sheet || restore) return;
-    if (route.name === "editar") return;
-    const key = reviewKey(owner);
+    if (!owner || !loaded.records || !profileLoaded || loadFailed) return;
+    if (sheet || restore || route.name === "editar") return;
+    if (offered.current === owner + day) return;
+    offered.current = owner + day;
+    if (reminderOff) return;
     try {
-      if (!reviewDue(localStorage.getItem(key), day)) return;
-      localStorage.setItem(key, day);
+      if (!reviewDue(localStorage.getItem(reviewKey(owner)), day)) return;
     } catch {
-      return;
+      // Sem armazenamento, o aviso aparece a cada abertura.
     }
     const pending = missingCost(records);
     if (pending.length)
       openSheet({ type: "review", ids: pending.map((r) => r.id) });
-  }, [uid, demo, loaded.records, loadFailed, day, sheet, restore, route]);
+  }, [
+    uid,
+    demo,
+    loaded.records,
+    profileLoaded,
+    loadFailed,
+    reminderOff,
+    day,
+    sheet,
+    restore,
+    route,
+  ]);
+  const snoozeReview = () => {
+    try {
+      localStorage.setItem(reviewKey(demo ? "demo" : uid), today());
+    } catch {
+      // Sem armazenamento, o aviso volta na próxima abertura.
+    }
+    setSheet(null);
+  };
+  const reviewCosts = () =>
+    openSheet({
+      type: "review",
+      ids: missingCost(records).map((r) => r.id),
+      start: "review",
+    });
   // O @ informado ao criar a conta só pode ser gravado depois da liberação.
   useEffect(() => {
     if (demo || !uid || !profileLoaded) return;
@@ -383,10 +420,33 @@ export default function App() {
       setBusy(false);
     }
   }
+  // O documento do perfil é gravado inteiro: cada ajuste leva os demais.
+  // costReminderOff só vai junto quando ativo, para o @ continuar gravando
+  // com regras que ainda não conhecem esse campo.
+  const profileWith = (handle: string, off: boolean): Profile =>
+    off ? { enjoei: handle, costReminderOff: true } : { enjoei: handle };
+  async function saveReminder(off: boolean): Promise<boolean> {
+    setError("");
+    try {
+      const next = profileWith(enjoei, off);
+      validateProfile(next);
+      if (demo) localStorage.setItem(DEMO_PROFILE_KEY, JSON.stringify(next));
+      else {
+        if (!uid) throw Error("Entre na sua conta.");
+        await saveProfile(uid, next);
+      }
+      setReminderOff(off);
+      setNotice(off ? "Lembrete desativado." : "Lembrete ativado.");
+      return true;
+    } catch (err) {
+      setError(cloudMessage(err));
+      return false;
+    }
+  }
   async function saveEnjoei(handle: string): Promise<boolean> {
     setError("");
     try {
-      const next = { enjoei: handle };
+      const next = profileWith(handle, reminderOff);
       validateProfile(next);
       if (demo) localStorage.setItem(DEMO_PROFILE_KEY, JSON.stringify(next));
       else {
@@ -535,6 +595,7 @@ export default function App() {
           onPeriod={setPeriod}
           go={go}
           onOpenMovement={openMovement}
+          onReviewCosts={reviewCosts}
           banner={
             <>
               {demoBanner}
@@ -551,6 +612,7 @@ export default function App() {
           stores={stores}
           section={route.section}
           go={go}
+          onReviewCosts={reviewCosts}
           onReceive={(r) => openSheet({ type: "receive", record: r })}
           onSync={() => openSheet({ type: "enjoei" })}
         />
@@ -656,6 +718,8 @@ export default function App() {
           onStores={() => go({ name: "lojas" })}
           enjoei={enjoei}
           onSaveEnjoei={saveEnjoei}
+          reminderOff={reminderOff}
+          onSaveReminder={saveReminder}
           saveError={error}
           loadFailed={loadFailed}
           onBack={backTo({ name: "resumo" })}
@@ -755,6 +819,8 @@ export default function App() {
         {sheet?.type === "review" && (
           <CostReview
             ids={sheet.ids}
+            start={sheet.start}
+            onSnooze={snoozeReview}
             records={records}
             stores={stores}
             busy={busy}

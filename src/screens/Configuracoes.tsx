@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import {
   AtSign,
+  BellOff,
   ChevronRight,
   Download,
   FileSpreadsheet,
@@ -50,6 +51,8 @@ export default function Configuracoes({
   onStores,
   enjoei,
   onSaveEnjoei,
+  reminderOff,
+  onSaveReminder,
   saveError,
   loadFailed,
   onBack,
@@ -66,6 +69,8 @@ export default function Configuracoes({
   onStores: () => void;
   enjoei: string;
   onSaveEnjoei: (handle: string) => Promise<boolean>;
+  reminderOff: boolean;
+  onSaveReminder: (off: boolean) => Promise<boolean>;
   saveError: string;
   loadFailed: boolean;
   onBack: () => void;
@@ -75,7 +80,8 @@ export default function Configuracoes({
   onSignOut: () => void;
   banner?: ReactNode;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(false),
+    [savingReminder, setSavingReminder] = useState(false);
   return (
     <>
       <Hero
@@ -136,6 +142,37 @@ export default function Configuracoes({
             onClose={() => setEditing(false)}
           />
         )}
+        <Section
+          id="sec-lembretes"
+          title="Lembretes"
+          description="Avisos que aparecem quando você abre o app."
+        >
+          <div className="card">
+            <label className="settings-row file">
+              <span className="settings-icon" aria-hidden="true">
+                <BellOff size={20} />
+              </span>
+              <span className="row-main">
+                <span className="row-title">
+                  Desativar aviso de peças sem valor de compra
+                </span>
+                <span className="row-sub">
+                  As peças continuam aparecendo no Resumo e no Estoque.
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                checked={reminderOff}
+                disabled={savingReminder || loadFailed}
+                onChange={async (e) => {
+                  setSavingReminder(true);
+                  await onSaveReminder(e.target.checked);
+                  setSavingReminder(false);
+                }}
+              />
+            </label>
+          </div>
+        </Section>
         <Section
           id="sec-dados"
           title="Seus dados"

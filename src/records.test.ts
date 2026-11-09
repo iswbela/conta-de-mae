@@ -298,3 +298,18 @@ describe("fotos", () => {
     expect(removed).toEqual(["users/u1/photos/x/y.jpg"]);
   });
 });
+import { validateProfile } from "./records";
+describe("perfil", () => {
+  it("aceita o lembrete desativado", () => {
+    expect(() =>
+      validateProfile({ enjoei: "", costReminderOff: true }),
+    ).not.toThrow();
+    expect(() => validateProfile({ enjoei: "loja" })).not.toThrow();
+  });
+  it("rejeita valores estranhos no lembrete", () => {
+    expect(() =>
+      validateProfile({ enjoei: "", costReminderOff: "sim" }),
+    ).toThrow();
+    expect(() => validateProfile({ enjoei: "", outro: true })).toThrow();
+  });
+});

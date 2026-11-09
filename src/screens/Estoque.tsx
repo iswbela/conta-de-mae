@@ -17,6 +17,7 @@ import {
   daysBetween,
   groupStock,
   matches,
+  missingCost,
   money,
   net,
   profit,
@@ -28,7 +29,15 @@ import {
   today,
 } from "../domain";
 import { type Route, type StockSection } from "../navigation";
-import { GridCard, Hero, PendingList, PieceRow, Section, Tag } from "../ui";
+import {
+  GridCard,
+  Hero,
+  MissingCostCard,
+  PendingList,
+  PieceRow,
+  Section,
+  Tag,
+} from "../ui";
 import { days, inStock } from "../text";
 type StockTab = "venda" | "vendidas";
 type StockView = "lista" | "grade";
@@ -85,6 +94,7 @@ export default function Estoque({
   go,
   onReceive,
   onSync,
+  onReviewCosts,
 }: {
   records: Record[];
   stores: Store[];
@@ -92,6 +102,7 @@ export default function Estoque({
   go: (r: Route) => void;
   onReceive: (r: Record) => void;
   onSync: () => void;
+  onReviewCosts: () => void;
 }) {
   const [search, setSearch] = useState(""),
     [tab, setTab] = useState<StockTab>(
@@ -124,13 +135,18 @@ export default function Estoque({
     sold,
   );
   const owed = all.pending.reduce((sum, r) => sum + net(r), 0);
+  const noCost = missingCost(records).length;
   const open = (r: Record) => go({ name: "peca", id: r.id });
   const choose = (o: StockOrder) => {
     (sold ? setOrderVendidas : setOrderVenda)(o);
     setSortOpen(false);
   };
-  const reserved = (r: Record) =>
-    r.reserved && <Tag tone="neutral">Reservada</Tag>;
+  const tags = (r: Record) => (
+    <>
+      {r.reserved && <Tag tone="neutral">Reservada</Tag>}
+      {!r.historical && r.cost === null && <Tag tone="amber">Sem custo</Tag>}
+    </>
+  );
   const price = (r: Record) =>
     r.listPrice != null ? (
       <strong>{money(r.listPrice)}</strong>
@@ -196,7 +212,7 @@ export default function Estoque({
         key={r.id}
         photo={r.photos?.[0]}
         title={r.name}
-        tag={reserved(r)}
+        tag={tags(r)}
         detail={age(r)}
         end={price(r)}
         onOpen={() => open(r)}
@@ -262,6 +278,9 @@ export default function Estoque({
         </div>
       </Hero>
       <main className="screen">
+        {noCost > 0 && (
+          <MissingCostCard count={noCost} onOpen={onReviewCosts} />
+        )}
         <Section
           id="sec-estoque"
           title={sold ? "Vendidas e pagas" : "À venda"}

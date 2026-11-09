@@ -182,8 +182,11 @@ export function validateProfile(value: unknown): asserts value is Profile {
   if (!value || typeof value !== "object") throw Error("Perfil inválido.");
   const p = value as Profile;
   if (
-    Object.keys(p).some((k) => k !== "enjoei") ||
+    Object.keys(p).some((k) => k !== "enjoei" && k !== "costReminderOff") ||
     typeof p.enjoei !== "string" ||
+    !(
+      p.costReminderOff === undefined || typeof p.costReminderOff === "boolean"
+    ) ||
     !(p.enjoei === "" || ENJOEI_HANDLE.test(p.enjoei))
   )
     throw Error("Perfil do Enjoei inválido.");
