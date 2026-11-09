@@ -250,31 +250,33 @@ export default function Estoque({
           </div>
         }
       >
-        <label className="search hero-search">
-          <Search size={20} strokeWidth={2.2} aria-hidden="true" />
-          <input
-            type="search"
-            aria-label="Buscar uma peça"
-            placeholder="Buscar peça"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </label>
-        <div className="hero-switch" role="group" aria-label="Mostrar">
-          <button
-            type="button"
-            aria-pressed={!sold}
-            onClick={() => setTab("venda")}
-          >
-            À venda <span className="count">{all.forSale.length}</span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={sold}
-            onClick={() => setTab("vendidas")}
-          >
-            Vendidas <span className="count">{all.paid.length}</span>
-          </button>
+        <div className="hero-row">
+          <label className="search hero-search">
+            <Search size={20} strokeWidth={2.2} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Buscar uma peça"
+              placeholder="Buscar peça"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
+          <div className="hero-switch" role="group" aria-label="Mostrar">
+            <button
+              type="button"
+              aria-pressed={!sold}
+              onClick={() => setTab("venda")}
+            >
+              À venda <span className="count">{all.forSale.length}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={sold}
+              onClick={() => setTab("vendidas")}
+            >
+              Vendidas <span className="count">{all.paid.length}</span>
+            </button>
+          </div>
         </div>
       </Hero>
       <main className="screen">

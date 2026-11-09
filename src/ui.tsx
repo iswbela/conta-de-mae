@@ -12,6 +12,7 @@ import {
   Info,
   Package,
   Plus,
+  Settings,
   Tag as TagIcon,
 } from "lucide-react";
 import Dialog from "./Dialog";
@@ -406,6 +407,78 @@ export function TabBar({
         </a>
       ))}
     </nav>
+  );
+}
+// Barra lateral da versão para computador: marca, ações de cadastro, abas e
+// Configurações. Fica oculta no celular, onde valem a barra de abas e o
+// botão flutuante.
+export function SideNav({
+  current,
+  demo,
+  onSelect,
+  onNewPiece,
+  onNewMovement,
+  onSettings,
+}: {
+  current: Tab | "configuracoes";
+  demo: boolean;
+  onSelect: (tab: Tab) => void;
+  onNewPiece: () => void;
+  onNewMovement: () => void;
+  onSettings: () => void;
+}) {
+  return (
+    <aside className="sidenav">
+      <div className="sidenav-brand">
+        <img src="/icone.png" alt="" width="40" height="40" />
+        <span>
+          <strong>Conta de Mãe</strong>
+          <small>{demo ? "Demonstração" : "Seu negócio em dia"}</small>
+        </span>
+      </div>
+      <div className="sidenav-actions">
+        <button type="button" className="button primary" onClick={onNewPiece}>
+          <Plus size={20} strokeWidth={2.4} aria-hidden="true" />
+          Nova peça
+        </button>
+        <button
+          type="button"
+          className="button secondary"
+          onClick={onNewMovement}
+        >
+          <ArrowRightLeft size={18} strokeWidth={2.2} aria-hidden="true" />
+          Despesa ou entrada
+        </button>
+      </div>
+      <nav className="sidenav-links" aria-label="Seções">
+        {tabItems.map(([tab, label, Icon]) => (
+          <a
+            key={tab}
+            href={"#/" + tab}
+            aria-current={current === tab ? "page" : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              onSelect(tab);
+            }}
+          >
+            <Icon size={20} strokeWidth={2} aria-hidden="true" />
+            {label}
+          </a>
+        ))}
+      </nav>
+      <a
+        className="sidenav-settings"
+        href="#/configuracoes"
+        aria-current={current === "configuracoes" ? "page" : undefined}
+        onClick={(e) => {
+          e.preventDefault();
+          onSettings();
+        }}
+      >
+        <Settings size={20} strokeWidth={2} aria-hidden="true" />
+        Configurações
+      </a>
+    </aside>
   );
 }
 export function Fab({

@@ -127,189 +127,201 @@ export default function Movimentacoes({
           </div>
         </dl>
       </Hero>
-      <main className="screen">
-        <Section
-          id="sec-mes"
-          title="Mês a mês"
-          description="Toque num mês para ver só ele no histórico."
-        >
-          <div className="card padded">
-            <div className="legend">
-              <span>
-                <i className="in" aria-hidden="true" />
-                Entrou
-              </span>
-              <span>
-                <i className="out" aria-hidden="true" />
-                Saiu
-              </span>
-            </div>
-            <div className="months" role="group" aria-label="Escolher mês">
-              {chart.map((m) => {
-                const selected = month
-                  ? month === m.month
-                  : period.preset !== "all" && overlaps(m.month, period);
-                const name = monthName(m.month);
-                return (
-                  <button
-                    key={m.month}
-                    type="button"
-                    aria-pressed={month === m.month}
-                    className={selected ? "selected" : ""}
-                    aria-label={`${name[0].toUpperCase() + name.slice(1)}: entrou ${money(m.income)}, saiu ${money(m.expense)}, ${m.balance < 0 ? "faltou" : "sobrou"} ${money(Math.abs(m.balance))}`}
-                    onClick={() => setMonth(month === m.month ? null : m.month)}
-                  >
-                    <span className="bars" aria-hidden="true">
-                      <span
-                        className="in"
-                        style={{ height: Math.round((m.income / top) * 112) }}
-                      />
-                      <span
-                        className="out"
-                        style={{ height: Math.round((m.expense / top) * 112) }}
-                      />
-                    </span>
-                    <span className="month-name">{short(m.month)}</span>
-                    <span
-                      className={
-                        "month-balance " +
-                        (m.balance < 0 ? "negative" : "positive")
+      <main className="screen columns side-first">
+        <div className="col side">
+          <Section
+            id="sec-mes"
+            title="Mês a mês"
+            description="Toque num mês para ver só ele no histórico."
+          >
+            <div className="card padded">
+              <div className="legend">
+                <span>
+                  <i className="in" aria-hidden="true" />
+                  Entrou
+                </span>
+                <span>
+                  <i className="out" aria-hidden="true" />
+                  Saiu
+                </span>
+              </div>
+              <div className="months" role="group" aria-label="Escolher mês">
+                {chart.map((m) => {
+                  const selected = month
+                    ? month === m.month
+                    : period.preset !== "all" && overlaps(m.month, period);
+                  const name = monthName(m.month);
+                  return (
+                    <button
+                      key={m.month}
+                      type="button"
+                      aria-pressed={month === m.month}
+                      className={selected ? "selected" : ""}
+                      aria-label={`${name[0].toUpperCase() + name.slice(1)}: entrou ${money(m.income)}, saiu ${money(m.expense)}, ${m.balance < 0 ? "faltou" : "sobrou"} ${money(Math.abs(m.balance))}`}
+                      onClick={() =>
+                        setMonth(month === m.month ? null : m.month)
                       }
                     >
-                      {balance(m.balance)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            <p className="footnote">
-              Embaixo de cada mês: quanto sobrou (+) ou faltou (−), em reais.
-            </p>
-          </div>
-        </Section>
-        <Section
-          id="sec-saiu"
-          title="Para onde foi o que saiu"
-          description={
-            spent
-              ? `Os ${money(spent)} que saíram ${
-                  period.preset === "month" || period.preset === "lastMonth"
-                    ? "em " + monthName(period.start)
-                    : period.preset === "all"
-                      ? "desde o início"
-                      : period.preset === "90days"
-                        ? "nos últimos 90 dias"
-                        : "no período"
-                }.`
-              : "Nada saiu no período."
-          }
-        >
-          {spent > 0 && (
-            <div className="card split-card">
-              <div className="split-bar" aria-hidden="true">
-                {split.purchases > 0 && (
-                  <span
-                    className="purchases"
-                    style={{ flex: split.purchases }}
-                  />
-                )}
-                {split.expenses > 0 && (
-                  <span className="expenses" style={{ flex: split.expenses }} />
-                )}
-              </div>
-              <dl className="split">
-                <div>
-                  <i className="purchases" aria-hidden="true" />
-                  <dt>Compras de peças</dt>
-                  <dd>{money(split.purchases)}</dd>
-                  <dd className="percent">{percent(split.purchases)}%</dd>
-                </div>
-                <div>
-                  <i className="expenses" aria-hidden="true" />
-                  <dt>Despesas avulsas</dt>
-                  <dd>{money(split.expenses)}</dd>
-                  <dd className="percent">{percent(split.expenses)}%</dd>
-                </div>
-              </dl>
-            </div>
-          )}
-        </Section>
-        {pending.length > 0 && (
-          <Section
-            id="sec-receber"
-            title="Falta receber"
-            description="Vendas que ainda não viraram dinheiro."
-          >
-            <PendingList
-              records={pending}
-              stores={stores}
-              onOpen={(r) => go({ name: "peca", id: r.id })}
-              onReceive={onReceive}
-            />
-          </Section>
-        )}
-        <Section
-          id="sec-hist"
-          title="Histórico"
-          description="Tudo o que você anotou, do mais novo ao mais antigo."
-        >
-          <Segmented
-            label="Mostrar"
-            value={show}
-            onChange={setShow}
-            options={[
-              { value: "all", label: "Tudo" },
-              { value: "in", label: "Entradas" },
-              { value: "out", label: "Saídas" },
-            ]}
-          />
-          {month && (
-            <p className="filter-note">
-              Mostrando só {monthName(month)} de {month.slice(0, 4)}.{" "}
-              <button type="button" onClick={() => setMonth(null)}>
-                Voltar ao período
-              </button>
-            </p>
-          )}
-          {byMonth.length ? (
-            byMonth.map((key) => {
-              const rows = history.filter((m) => m.date.startsWith(key));
-              return (
-                <div className="month-group" key={key}>
-                  <div className="month-head">
-                    <h3>
-                      {monthName(key)} de {key.slice(0, 4)}
-                    </h3>
-                    <span>
-                      {rows.length}{" "}
-                      {rows.length === 1 ? "registro" : "registros"}
-                    </span>
-                  </div>
-                  <div className="card">
-                    {rows.map((m) => (
-                      <MoneyRow
-                        key={m.id}
-                        title={m.title}
-                        detail={
-                          movementLabel[m.type] + " · " + shortDate(m.date)
+                      <span className="bars" aria-hidden="true">
+                        <span
+                          className="in"
+                          style={{ height: Math.round((m.income / top) * 112) }}
+                        />
+                        <span
+                          className="out"
+                          style={{
+                            height: Math.round((m.expense / top) * 112),
+                          }}
+                        />
+                      </span>
+                      <span className="month-name">{short(m.month)}</span>
+                      <span
+                        className={
+                          "month-balance " +
+                          (m.balance < 0 ? "negative" : "positive")
                         }
-                        value={m.value}
-                        onOpen={() => onOpenMovement(m)}
-                      />
-                    ))}
-                  </div>
-                </div>
-              );
-            })
-          ) : (
-            <div className="card">
-              <p className="empty">Nenhuma movimentação registrada.</p>
+                      >
+                        {balance(m.balance)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="footnote">
+                Embaixo de cada mês: quanto sobrou (+) ou faltou (−), em reais.
+              </p>
             </div>
+          </Section>
+          <Section
+            id="sec-saiu"
+            title="Para onde foi o que saiu"
+            description={
+              spent
+                ? `Os ${money(spent)} que saíram ${
+                    period.preset === "month" || period.preset === "lastMonth"
+                      ? "em " + monthName(period.start)
+                      : period.preset === "all"
+                        ? "desde o início"
+                        : period.preset === "90days"
+                          ? "nos últimos 90 dias"
+                          : "no período"
+                  }.`
+                : "Nada saiu no período."
+            }
+          >
+            {spent > 0 && (
+              <div className="card split-card">
+                <div className="split-bar" aria-hidden="true">
+                  {split.purchases > 0 && (
+                    <span
+                      className="purchases"
+                      style={{ flex: split.purchases }}
+                    />
+                  )}
+                  {split.expenses > 0 && (
+                    <span
+                      className="expenses"
+                      style={{ flex: split.expenses }}
+                    />
+                  )}
+                </div>
+                <dl className="split">
+                  <div>
+                    <i className="purchases" aria-hidden="true" />
+                    <dt>Compras de peças</dt>
+                    <dd>{money(split.purchases)}</dd>
+                    <dd className="percent">{percent(split.purchases)}%</dd>
+                  </div>
+                  <div>
+                    <i className="expenses" aria-hidden="true" />
+                    <dt>Despesas avulsas</dt>
+                    <dd>{money(split.expenses)}</dd>
+                    <dd className="percent">{percent(split.expenses)}%</dd>
+                  </div>
+                </dl>
+              </div>
+            )}
+          </Section>
+          {pending.length > 0 && (
+            <Section
+              id="sec-receber"
+              title="Falta receber"
+              description="Vendas que ainda não viraram dinheiro."
+            >
+              <PendingList
+                records={pending}
+                stores={stores}
+                onOpen={(r) => go({ name: "peca", id: r.id })}
+                onReceive={onReceive}
+              />
+            </Section>
           )}
-        </Section>
-        <InfoNote>
-          Estes valores são só o que você anotou aqui. Não são o saldo do banco.
-        </InfoNote>
+        </div>
+        <div className="col">
+          <Section
+            id="sec-hist"
+            title="Histórico"
+            description="Tudo o que você anotou, do mais novo ao mais antigo."
+          >
+            <Segmented
+              label="Mostrar"
+              value={show}
+              onChange={setShow}
+              options={[
+                { value: "all", label: "Tudo" },
+                { value: "in", label: "Entradas" },
+                { value: "out", label: "Saídas" },
+              ]}
+            />
+            {month && (
+              <p className="filter-note">
+                Mostrando só {monthName(month)} de {month.slice(0, 4)}.{" "}
+                <button type="button" onClick={() => setMonth(null)}>
+                  Voltar ao período
+                </button>
+              </p>
+            )}
+            {byMonth.length ? (
+              byMonth.map((key) => {
+                const rows = history.filter((m) => m.date.startsWith(key));
+                return (
+                  <div className="month-group" key={key}>
+                    <div className="month-head">
+                      <h3>
+                        {monthName(key)} de {key.slice(0, 4)}
+                      </h3>
+                      <span>
+                        {rows.length}{" "}
+                        {rows.length === 1 ? "registro" : "registros"}
+                      </span>
+                    </div>
+                    <div className="card">
+                      {rows.map((m) => (
+                        <MoneyRow
+                          key={m.id}
+                          title={m.title}
+                          detail={
+                            movementLabel[m.type] + " · " + shortDate(m.date)
+                          }
+                          value={m.value}
+                          onOpen={() => onOpenMovement(m)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="card">
+                <p className="empty">Nenhuma movimentação registrada.</p>
+              </div>
+            )}
+          </Section>
+          <InfoNote>
+            Estes valores são só o que você anotou aqui. Não são o saldo do
+            banco.
+          </InfoNote>
+        </div>
       </main>
     </>
   );

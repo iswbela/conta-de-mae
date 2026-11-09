@@ -2785,3 +2785,395 @@ fieldset.plain > legend {
   font-size: 13px;
   color: var(--amber-dark);
 }
+
+/* Agrupadores que só organizam a tela no computador. No celular não
+   existem para o layout: os filhos seguem na mesma ordem e espaçamento. */
+.col,
+.hero-row,
+.piece-layout {
+  display: contents;
+}
+.sidenav {
+  display: none;
+}
+
+/* Computador: barra lateral, faixa verde em cartão, conteúdo em colunas e
+   painéis como janela no meio da tela. Abaixo de 1024 px nada disto vale. */
+@media (min-width: 1024px) {
+  .app {
+    max-width: none;
+    display: grid;
+    grid-template-columns: 248px minmax(0, 1fr);
+    align-items: start;
+  }
+  .tabbar,
+  .fab {
+    display: none;
+  }
+
+  /* Barra lateral */
+  .sidenav {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 22px 16px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+  }
+  .sidenav-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 4px;
+  }
+  .sidenav-brand img {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+  .sidenav-brand span {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+  }
+  .sidenav-brand strong {
+    font: 800 17px/1.2 var(--nunito);
+  }
+  .sidenav-brand small {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .sidenav-actions {
+    display: grid;
+    gap: 8px;
+  }
+  .sidenav-actions .button {
+    min-height: 46px;
+    font-size: 15px;
+  }
+  .sidenav-actions .button.primary {
+    box-shadow: 0 6px 16px rgb(52 92 72 / 0.22);
+  }
+  .sidenav-links {
+    display: grid;
+    gap: 4px;
+  }
+  .sidenav-links a,
+  .sidenav-settings {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 12px;
+    color: var(--muted);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .sidenav-links a:hover,
+  .sidenav-settings:hover {
+    background: var(--divider);
+    color: var(--text);
+  }
+  .sidenav-links a[aria-current="page"],
+  .sidenav-settings[aria-current="page"] {
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-weight: 700;
+  }
+  .sidenav-settings {
+    margin-top: auto;
+  }
+
+  /* Área das telas */
+  .stage {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 24px 32px 40px;
+  }
+  .stage > * {
+    width: 100%;
+    max-width: 1200px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  /* Formulários e listas curtas ficam numa coluna mais estreita. */
+  .stage:has(> .form-screen, > .settings, > .stores, > .alone) > * {
+    max-width: 760px;
+  }
+  .screen,
+  .screen.with-footer,
+  .screen.plain-end,
+  .screen.alone {
+    margin-top: 0;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .footer-bar {
+    position: sticky;
+    bottom: 16px;
+    z-index: 5;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background: rgb(255 255 255 / 0.96);
+    box-shadow: 0 -6px 20px rgb(24 44 36 / 0.08);
+    backdrop-filter: blur(8px);
+  }
+  .toast {
+    left: calc(50% + 124px);
+    bottom: 32px;
+  }
+
+  /* Faixa verde como cartão */
+  .hero {
+    padding: 28px 32px;
+    border-radius: 28px;
+  }
+  .hero > .hero-circle {
+    width: 300px;
+    height: 300px;
+    right: -90px;
+    top: -120px;
+  }
+  .hero-chips {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+  }
+  /* Com números (Resumo e Movimentações), eles vão para a direita. */
+  .hero:has(> .hero-tiles) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    column-gap: 32px;
+    row-gap: 18px;
+  }
+  .hero:has(> .hero-tiles) > * {
+    grid-column: 1;
+  }
+  .hero:has(> .hero-tiles) > .hero-head {
+    grid-column: 1 / -1;
+  }
+  .hero > .hero-tiles {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    align-self: end;
+    margin: 0;
+  }
+  .hero > .hero-tiles.three {
+    grid-row: 2;
+  }
+  .hero > .hero-note {
+    grid-column: 2;
+    margin: 0;
+  }
+  .hero-total strong {
+    font-size: 48px;
+  }
+  .tile {
+    padding: 14px 16px;
+  }
+  .tile > strong,
+  .tile dd {
+    font-size: 22px;
+  }
+  .hero-tiles.three .tile dd {
+    font-size: 20px;
+  }
+  /* Estoque: busca e troca de lista lado a lado. */
+  .hero-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 12px;
+    align-items: center;
+  }
+
+  /* Colunas */
+  .screen.columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+  .screen.columns.side-first {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  }
+  .screen.columns > :not(.col) {
+    grid-column: 1 / -1;
+  }
+  .col {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  /* Gráfico e totais acompanham a rolagem do histórico. */
+  .side-first > .col.side {
+    position: sticky;
+    top: 24px;
+    max-height: calc(100dvh - 48px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  /* Estoque */
+  .piece-grid {
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 14px;
+  }
+  .row-end {
+    max-width: 200px;
+  }
+
+  /* Detalhe da peça: foto fixa à esquerda, informações à direita. */
+  .piece-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 32px;
+    align-items: start;
+  }
+  .piece-layout > .photo-hero {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    position: sticky;
+    top: 24px;
+    height: min(640px, calc(100dvh - 48px));
+    border-radius: 28px;
+    overflow: hidden;
+  }
+  .piece-layout > .screen,
+  .piece-layout > .footer-bar {
+    grid-column: 2;
+  }
+  .piece-layout > .footer-bar {
+    max-width: none;
+    margin: 24px 0 0;
+  }
+  .photo-top {
+    top: 16px;
+  }
+  .photo-dots {
+    bottom: 20px;
+  }
+  .photo-add-pill {
+    bottom: 14px;
+  }
+
+  /* Painéis como janela no meio da tela */
+  .sheet {
+    max-width: 560px;
+    max-height: calc(100dvh - 64px);
+    margin: auto;
+    border-radius: 28px;
+    box-shadow: 0 24px 60px rgb(24 44 36 / 0.3);
+  }
+  .sheet-grip {
+    display: none;
+  }
+  .sheet-body {
+    padding: 24px;
+  }
+  .sheet[open] {
+    animation: modal-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .sheet.sheet-ghost-panel {
+    top: var(--ghost-top);
+    bottom: auto;
+    animation: modal-out 0.18s ease forwards;
+  }
+
+  /* Trocas de tela: a nova aparece no lugar, sem deslizar a janela. */
+  .stage.enter-right,
+  .stage.enter-up {
+    height: auto;
+    overflow: visible;
+    background: none;
+    box-shadow: none;
+    animation: page-in 0.22s ease;
+  }
+  .screen-ghost {
+    display: none;
+  }
+
+  /* Entrada: marca à esquerda, formulário à direita. */
+  .brand-shell {
+    max-width: none;
+    flex-direction: row;
+  }
+  .brand-hero {
+    position: sticky;
+    top: 0;
+    flex: 0 0 50%;
+    height: 100dvh;
+    padding: 48px;
+  }
+  .brand-hero img {
+    width: 120px;
+    height: 120px;
+    border-radius: 30px;
+  }
+  .brand-hero h1 {
+    font-size: 46px;
+  }
+  .brand-hero p {
+    font-size: 17px;
+  }
+  .hero-circle.one {
+    width: 460px;
+    height: 460px;
+    top: -200px;
+    right: -160px;
+  }
+  .hero-circle.two {
+    width: 320px;
+    height: 320px;
+    bottom: -120px;
+    left: -100px;
+  }
+  .brand-panel {
+    flex: 1;
+    margin-top: 0;
+    justify-content: center;
+    padding: 48px max(48px, calc(25vw - 200px));
+    border-radius: 0;
+  }
+  .brand-panel h2 {
+    font-size: 28px;
+  }
+  .login-demo {
+    margin-top: 12px;
+  }
+}
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+}
+@keyframes modal-out {
+  to {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+  .sheet[open],
+  .stage.enter-right,
+  .stage.enter-up {
+    animation: none;
+  }
+}

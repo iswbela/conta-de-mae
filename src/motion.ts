@@ -33,6 +33,8 @@ export function sheetLeave(dialog: HTMLDialogElement) {
   panel.style.left = rect.left + "px";
   panel.style.width = rect.width + "px";
   panel.style.height = rect.height + "px";
+  // No computador o painel é uma janela no meio da tela: a cópia sai dali.
+  panel.style.setProperty("--ghost-top", rect.top + "px");
   panel.append(body.cloneNode(true));
   layer.append(veil, panel);
   document.body.append(layer);

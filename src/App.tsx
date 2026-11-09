@@ -45,7 +45,7 @@ import {
   readBackup,
 } from "./records";
 import { type Route, type Tab, tabs, useRoute } from "./navigation";
-import { type PeriodChoice, Fab, TabBar } from "./ui";
+import { type PeriodChoice, Fab, SideNav, TabBar } from "./ui";
 import Resumo from "./screens/Resumo";
 import Estoque from "./screens/Estoque";
 import Movimentacoes from "./screens/Movimentacoes";
@@ -786,23 +786,36 @@ export default function App() {
       break;
   }
   const isTab = (tabs as string[]).includes(route.name);
+  const newMovement = () =>
+    openSheet({
+      type: "avulso",
+      record: { ...empty(), kind: "expense" },
+      isNew: true,
+    });
   return (
     <PhotoContext.Provider value={photos}>
       <div className="app">
+        <SideNav
+          current={
+            isTab
+              ? (route.name as Tab)
+              : route.name === "configuracoes" || route.name === "lojas"
+                ? "configuracoes"
+                : lastTab
+          }
+          demo={demo}
+          onSelect={(tab) => go({ name: tab }, tab === route.name)}
+          onNewPiece={() => go({ name: "editar" })}
+          onNewMovement={newMovement}
+          onSettings={() =>
+            go({ name: "configuracoes" }, route.name === "configuracoes")
+          }
+        />
         <ScreenStage route={route}>{screen}</ScreenStage>
         {isTab && (
           <>
             {route.name === "movimentacoes" ? (
-              <Fab
-                label="Despesa ou entrada"
-                onClick={() =>
-                  openSheet({
-                    type: "avulso",
-                    record: { ...empty(), kind: "expense" },
-                    isNew: true,
-                  })
-                }
-              />
+              <Fab label="Despesa ou entrada" onClick={newMovement} />
             ) : (
               <Fab label="Nova peça" onClick={() => go({ name: "editar" })} />
             )}
