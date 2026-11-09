@@ -39,7 +39,13 @@ export default function EditarPeca({
   isNew: boolean;
   busy: boolean;
   error: string;
-  onSave: (r: Record, pending: PhotoItem[], removed: string[]) => void;
+  // imported: o formulário foi preenchido por “Importar de um anúncio”.
+  onSave: (
+    r: Record,
+    pending: PhotoItem[],
+    removed: string[],
+    imported: boolean,
+  ) => void;
   owner: string | null;
   onCancel: () => void;
 }) {
@@ -178,6 +184,7 @@ export default function EditarPeca({
               (record.photos ?? []).filter(
                 (path) => !next.photos!.includes(path),
               ),
+              !!imported,
             );
           } catch (err) {
             setProblem((err as Error).message);

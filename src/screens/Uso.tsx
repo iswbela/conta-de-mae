@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { type Account, loadAccounts, loadUsage } from "../cloud";
+import {
+  type Account,
+  LOG_LIMIT,
+  loadAccounts,
+  loadLog,
+  loadUsage,
+} from "../cloud";
+import { type LoggedChange, changeReport, changeRows } from "../changeLog";
 import { daysBefore, fullDate, today } from "../domain";
 import { accessDenied, cloudMessage } from "../firebaseErrors";
 import {
@@ -7,6 +14,7 @@ import {
   Chips,
   Hero,
   InfoNote,
+  MoreRow,
   Section,
   Segmented,
   Tag,
@@ -16,6 +24,16 @@ type Range = "7" | "30" | "90";
 // O período mais longo é lido uma vez por conta; os menores só filtram.
 const LONGEST = 90;
 const times = (n: number) => (n === 1 ? "1 vez" : `${n} vezes`);
+const plural = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`;
+// Quantas entradas do registro aparecem de cada vez.
+const PAGE = 20;
+const two = (n: number) => String(n).padStart(2, "0");
+// Dia e hora da mudança, no horário deste aparelho.
+const when = (at: number) => {
+  const d = new Date(at);
+  return `${two(d.getDate())}/${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`;
+};
 // Barras ordenadas, da mais usada para a menos, com o número ao lado.
 function Bars({ rows, empty }: { rows: Ranked[]; empty: string }) {
   if (!rows.length)
@@ -53,6 +71,13 @@ export default function Uso({
     [usage, setUsage] = useState<{ uid: string; days: UsageDay[] } | null>(
       null,
     ),
+    // failed: as contagens chegaram, mas o registro das peças não.
+    [log, setLog] = useState<{
+      uid: string;
+      items: LoggedChange[];
+      failed?: boolean;
+    } | null>(null),
+    [shown, setShown] = useState(PAGE),
     [problem, setProblem] = useState("");
   const message = (err: unknown) =>
     accessDenied(err)
@@ -77,9 +102,15 @@ export default function Uso({
     if (!selected) return;
     let live = true;
     setProblem("");
-    loadUsage(selected, daysBefore(today(), LONGEST - 1)).then(
+    setShown(PAGE);
+    const from = daysBefore(today(), LONGEST - 1);
+    loadUsage(selected, from).then(
       (days) => live && setUsage({ uid: selected, days }),
       (err) => live && setProblem(message(err)),
+    );
+    loadLog(selected, from).then(
+      (items) => live && setLog({ uid: selected, items }),
+      () => live && setLog({ uid: selected, items: [], failed: true }),
     );
     return () => {
       live = false;
@@ -91,6 +122,19 @@ export default function Uso({
       ? usageReport(usage.days, daysBefore(now, Number(range) - 1), now)
       : null;
   const opens = report ? report.mobile + report.desktop : 0;
+  const changes =
+    log?.uid === selected
+      ? changeReport(
+          log.items,
+          new Date(daysBefore(now, Number(range) - 1) + "T00:00:00").getTime(),
+          Date.now(),
+        )
+      : null;
+  const rows = changes ? changeRows(changes.items) : [];
+  const mostCreated = Math.max(
+    1,
+    ...(changes?.created.map((c) => c.count) ?? []),
+  );
   const nameOf = (a: Account) =>
     a.uid === uid
       ? a.name
@@ -266,15 +310,84 @@ export default function Uso({
                 </Section>
               )}
             </div>
-            <InfoNote>
-              Último uso em {fullDate(report.lastDay)}
-              {report.version ? `, na versão ${report.version}` : ""}.{" "}
-              {report.errors
-                ? `Mensagens de erro exibidas no período: ${report.errors}. `
-                : ""}
-              São só contagens: o app não registra nomes de peças nem valores.
-            </InfoNote>
           </>
+        )}
+        {changes && (
+          <>
+            <Section
+              id="sec-uso-entrada"
+              title="Como as peças entraram"
+              description="Cadastros do período, por caminho. Mostra se “Importar de um anúncio” ainda é usado."
+            >
+              <ul className="card usage-list">
+                {changes.created.map((c) => (
+                  <li key={c.label}>
+                    <span className="usage-name">{c.label}</span>
+                    <strong>{c.count}</strong>
+                    {c.count > 0 && (
+                      <span className="usage-bar" aria-hidden="true">
+                        <span
+                          style={{ width: `${(c.count / mostCreated) * 100}%` }}
+                        />
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Section>
+            <Section
+              id="sec-uso-registro"
+              title="Registro das peças"
+              description={
+                changes.items.length
+                  ? `${plural(changes.items.length, "mudança", "mudanças")} no período: ${plural(changes.updated, "alteração", "alterações")} e ${plural(changes.deleted, "exclusão", "exclusões")}, além dos cadastros. Da mais nova para a mais antiga.` +
+                    (log!.items.length >= LOG_LIMIT
+                      ? ` Só as ${LOG_LIMIT} mais recentes foram lidas.`
+                      : "")
+                  : "Cada cadastro, alteração e exclusão de peça, com dia e hora."
+              }
+            >
+              {changes.items.length ? (
+                <div className="card">
+                  <ul className="usage-list">
+                    {rows.slice(0, shown).map((row) => (
+                      <li key={row.key}>
+                        <span className="usage-name">
+                          {row.title}
+                          <small>{row.text}</small>
+                        </span>
+                        <span className="usage-when">{when(row.at)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {rows.length > shown && (
+                    <MoreRow
+                      expand
+                      label={`Ver mais ${Math.min(PAGE, rows.length - shown)}`}
+                      onClick={() => setShown(shown + PAGE)}
+                    />
+                  )}
+                </div>
+              ) : (
+                <div className="card">
+                  <p className="empty">
+                    {log?.failed
+                      ? "O registro das peças não pôde ser lido. Confira se as regras novas do Firestore foram publicadas."
+                      : "Nenhuma mudança de peça registrada no período. O registro começa quando a conta usa a versão 1.4.0 ou mais nova."}
+                  </p>
+                </div>
+              )}
+            </Section>
+          </>
+        )}
+        {(report || changes) && (
+          <InfoNote>
+            {report && report.activeDays > 0
+              ? `Último uso em ${fullDate(report.lastDay)}${report.version ? `, na versão ${report.version}` : ""}. ${report.errors ? `Mensagens de erro exibidas no período: ${report.errors}. ` : ""}`
+              : ""}
+            As contagens não têm nomes de peças nem valores. O registro das
+            peças guarda o nome de cada uma e o que mudou, sem os valores.
+          </InfoNote>
         )}
       </main>
     </>

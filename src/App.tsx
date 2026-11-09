@@ -11,6 +11,7 @@ import {
   saveProfile,
   watchAdmin,
   saveUsage,
+  logChange,
 } from "./cloud";
 import { accessDenied, cloudMessage } from "./firebaseErrors";
 import {
@@ -59,6 +60,7 @@ import Uso from "./screens/Uso";
 import Login, { BrandShell, PENDING_ENJOEI_KEY } from "./screens/Login";
 import EnjoeiSyncDialog from "./EnjoeiSyncDialog";
 import ScreenStage from "./ScreenStage";
+import { type Via, describeChange } from "./changeLog";
 import {
   type UsageEvent,
   flushUsage,
@@ -437,12 +439,13 @@ export default function App() {
       setDraft(found);
     }
   }, [records]);
-  // quiet: gravações em lote da atualização pelo Enjoei, que não contam como
-  // ações da pessoa no uso do app.
+  // via: por onde veio a gravação. As da atualização pelo Enjoei são em lote
+  // e não contam como ações da pessoa no uso do app, mas entram no registro
+  // das peças como as outras.
   async function save(
     r: Record,
     remove = false,
-    quiet = false,
+    via: Via = "app",
   ): Promise<boolean> {
     if (loadFailed) {
       setError(
@@ -465,7 +468,11 @@ export default function App() {
         await saveRecord(uid, r, original.current, remove);
       }
       original.current = remove ? undefined : r;
-      if (!quiet) recordEvents(before, r, remove).forEach((e) => track(e));
+      if (via !== "enjoei")
+        recordEvents(before, r, remove).forEach((e) => track(e));
+      // A demonstração não registra nada.
+      const change = demo ? null : describeChange(before, r, remove, via);
+      if (change) logChange(uid, change);
       setNotice(remove ? "Registro excluído." : "Registro salvo.");
       return true;
     } catch (err) {
@@ -576,14 +583,14 @@ export default function App() {
     pending: PhotoItem[],
   ) {
     original.current = previous;
-    return savePiece(r, pending, [], true);
+    return savePiece(r, pending, [], "enjoei");
   }
   // Fotos novas sobem antes do registro; as retiradas saem depois.
   async function savePiece(
     r: Record,
     pending: { path: string; blob?: Blob }[],
     removed: string[],
-    quiet = false,
+    via: Via = "app",
   ) {
     const fresh = pending.filter(
       (p): p is { path: string; blob: Blob } => !!p.blob,
@@ -593,12 +600,12 @@ export default function App() {
         setError("As fotos ainda não estão disponíveis nesta conta.");
         return false;
       }
-      return save(r, false, quiet);
+      return save(r, false, via);
     }
     setBusy(true);
     try {
       return await syncPhotos(photos, fresh, removed, () =>
-        save(r, false, quiet),
+        save(r, false, via),
       );
     } catch (err) {
       setError(cloudMessage(err));
@@ -797,8 +804,9 @@ export default function App() {
           onCancel={backTo(
             route.id ? { name: "peca", id: route.id } : { name: lastTab },
           )}
-          onSave={async (r, pending, removed) => {
-            if (!(await savePiece(r, pending, removed))) return;
+          onSave={async (r, pending, removed, imported) => {
+            const via = imported ? "link" : "app";
+            if (!(await savePiece(r, pending, removed, via))) return;
             if (route.id) back({ name: "peca", id: r.id });
             else go({ name: "peca", id: r.id }, true);
           }}

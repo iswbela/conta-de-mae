@@ -3248,3 +3248,10 @@ fieldset.plain > legend {
   gap: 8px;
   padding: 16px;
 }
+/* Registro das peças: dia e hora à direita de cada entrada. */
+.usage-when {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--muted);
+}

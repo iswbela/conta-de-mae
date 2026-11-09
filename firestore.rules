@@ -136,5 +136,27 @@ service cloud.firestore {
    allow create, update: if allowed(uid) && validUsage(request.resource.data, id);
    allow read: if admin();
   }
+  // Espelha src/changeLog.ts: o que mudou em cada peça, com o nome dela e
+  // sem valores, na hora do servidor.
+  function validChange(l) {
+   return l.keys().hasAll(['at','action','recordId','name','via','what','fields','version'])
+    && l.keys().hasOnly(['at','action','recordId','name','via','what','fields','version'])
+    && l.at == request.time
+    && l.action in ['create','update','delete']
+    && text(l.recordId, 128) && l.recordId.size() > 0
+    && text(l.name, 120) && l.name.size() > 0
+    && l.via in ['app','link','enjoei']
+    && l.what is list && l.what.size() <= 3
+    && l.what.hasOnly(['peca_criada','peca_editada','peca_excluida','venda_registrada','venda_desfeita','recebimento','custo_informado','foto_adicionada'])
+    && l.fields is list && l.fields.size() <= 14
+    && l.fields.hasOnly(['name','cost','date','purchasePlace','notes','historical','reserved','sale','received','salePlace','listPrice','listing','photos','enjoei'])
+    && text(l.version, 20);
+  }
+  // Registro das peças. A dona da conta só acrescenta: não altera nem apaga
+  // o que já foi registrado. Quem lê é a administradora.
+  match /users/{uid}/log/{id} {
+   allow create: if allowed(uid) && validChange(request.resource.data);
+   allow read: if admin();
+  }
  }
 }

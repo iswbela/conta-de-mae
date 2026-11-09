@@ -15,14 +15,19 @@ import {
 } from "firebase/auth";
 import {
   type FieldValue,
+  Timestamp,
+  addDoc,
   collection,
   deleteDoc,
   doc,
   getDocs,
   increment,
+  limit,
   onSnapshot,
+  orderBy,
   query,
   runTransaction,
+  serverTimestamp,
   setDoc,
   where,
 } from "firebase/firestore";
@@ -40,6 +45,7 @@ import {
   popupBlocked,
 } from "./firebaseErrors";
 import { type Counts, type UsageDay, parseUsage } from "./usage";
+import { type Change, type LoggedChange, parseChange } from "./changeLog";
 export const cloudReady = !!auth && !!db;
 export function watchUser(next: (user: User | null) => void) {
   if (!auth) {
@@ -255,4 +261,42 @@ export async function loadUsage(
     query(collection(db, "users", uid, "usage"), where("day", ">=", from)),
   );
   return snapshot.docs.map((d) => parseUsage(d.id, d.data()));
+}
+// Registro do que mudou nas peças. Vai depois da gravação e sem esperar:
+// uma falha aqui nunca impede salvar. Depois de uma recusa (regras ainda não
+// publicadas), para de tentar até a próxima abertura.
+let logOff = false;
+export function logChange(uid: string, change: Change) {
+  if (!db || logOff) return;
+  addDoc(collection(db, "users", uid, "log"), {
+    ...change,
+    at: serverTimestamp(),
+    version: __APP_VERSION__,
+  }).catch(() => {
+    logOff = true;
+  });
+}
+// O painel lê no máximo esta quantidade, das mais novas para as mais antigas.
+export const LOG_LIMIT = 500;
+export async function loadLog(
+  uid: string,
+  from: string,
+): Promise<LoggedChange[]> {
+  if (!db) throw Error("Firebase não configurado.");
+  const snapshot = await getDocs(
+    query(
+      collection(db, "users", uid, "log"),
+      where("at", ">=", new Date(from + "T00:00:00")),
+      orderBy("at", "desc"),
+      limit(LOG_LIMIT),
+    ),
+  );
+  return snapshot.docs.flatMap((d) => {
+    const at: unknown = d.data().at;
+    const change = parseChange(
+      d.data(),
+      at instanceof Timestamp ? at.toMillis() : NaN,
+    );
+    return change ? [change] : [];
+  });
 }

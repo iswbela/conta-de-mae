@@ -32,6 +32,22 @@ const usagePath = doc(`users/mae/usage/${day}`);
 const usage = (counts, more = {}) => ({
   data: { day, version: "1.3.0", counts, ...more },
 });
+// Hora do pedido simulado: uma data em texto vale como a hora do servidor.
+const now = `${day}T12:00:00Z`;
+const logPath = doc("users/mae/log/abc");
+const change = (more = {}) => ({
+  data: {
+    at: now,
+    action: "update",
+    recordId: "r1",
+    name: "Peça",
+    via: "app",
+    what: ["peca_editada", "foto_adicionada"],
+    fields: ["listPrice", "photos"],
+    version: "1.4.0",
+    ...more,
+  },
+});
 const record = {
   id: "r1",
   name: "Peça",
@@ -239,6 +255,138 @@ const cases = [
       data: { enjoei: "", costReminderOff: true },
     }),
   ],
+  // Registro das peças.
+  [
+    "dona registra uma alteração de peça",
+    "ALLOW",
+    write(mae, "create", logPath, change()),
+  ],
+  [
+    "dona registra um cadastro pela atualização do Enjoei",
+    "ALLOW",
+    write(
+      mae,
+      "create",
+      logPath,
+      change({
+        action: "create",
+        via: "enjoei",
+        what: ["peca_criada"],
+        fields: [],
+      }),
+    ),
+  ],
+  [
+    "dona registra uma exclusão",
+    "ALLOW",
+    write(
+      mae,
+      "create",
+      logPath,
+      change({ action: "delete", what: ["peca_excluida"], fields: [] }),
+    ),
+  ],
+  [
+    "registro com hora que não é a do servidor",
+    "DENY",
+    write(mae, "create", logPath, change({ at: "2026-11-01T12:00:00Z" })),
+  ],
+  [
+    "registro com hora em número",
+    "DENY",
+    write(mae, "create", logPath, change({ at: 1794225600000 })),
+  ],
+  [
+    "registro com ação desconhecida",
+    "DENY",
+    write(mae, "create", logPath, change({ action: "outra" })),
+  ],
+  [
+    "registro com origem desconhecida",
+    "DENY",
+    write(mae, "create", logPath, change({ via: "outra" })),
+  ],
+  [
+    "registro com evento desconhecido",
+    "DENY",
+    write(mae, "create", logPath, change({ what: ["tela_resumo"] })),
+  ],
+  [
+    "registro com informação desconhecida",
+    "DENY",
+    write(mae, "create", logPath, change({ fields: ["valor"] })),
+  ],
+  [
+    "registro com campo a mais (valor)",
+    "DENY",
+    write(mae, "create", logPath, change({ cost: 3590 })),
+  ],
+  [
+    "registro sem nome",
+    "DENY",
+    write(mae, "create", logPath, change({ name: "" })),
+  ],
+  [
+    "registro com nome longo demais",
+    "DENY",
+    write(mae, "create", logPath, change({ name: "x".repeat(121) })),
+  ],
+  [
+    "registro sem versão",
+    "DENY",
+    write(mae, "create", logPath, {
+      data: {
+        at: now,
+        action: "delete",
+        recordId: "r1",
+        name: "Peça",
+        via: "app",
+        what: [],
+        fields: [],
+      },
+    }),
+  ],
+  [
+    "dona não altera o que foi registrado",
+    "DENY",
+    write(mae, "update", logPath, change({ name: "Outra" })),
+    { existente: change() },
+  ],
+  [
+    "dona não apaga o registro",
+    "DENY",
+    read(mae, "delete", logPath),
+    { existente: change() },
+  ],
+  ["dona não lê o registro", "DENY", read(mae, "list", logPath)],
+  ["admin lê o registro de outra conta", "ALLOW", read(adm, "get", logPath)],
+  [
+    "admin lista o registro de outra conta",
+    "ALLOW",
+    read(adm, "list", logPath),
+  ],
+  [
+    "admin não grava no registro de outra conta",
+    "DENY",
+    write(adm, "create", logPath, change()),
+  ],
+  [
+    "admin não apaga o registro de outra conta",
+    "DENY",
+    read(adm, "delete", logPath),
+    { existente: change() },
+  ],
+  [
+    "outra conta não grava no registro da mãe",
+    "DENY",
+    write(user("outra"), "create", logPath, change()),
+  ],
+  [
+    "conta não liberada não grava no registro",
+    "DENY",
+    write(mae, "create", logPath, change()),
+    { liberada: false },
+  ],
 ];
 const response = await fetch(`${api}projects/${project}:test`, {
   method: "POST",
@@ -248,7 +396,7 @@ const response = await fetch(`${api}projects/${project}:test`, {
     testSuite: {
       testCases: cases.map(([, expectation, request, options = {}]) => ({
         expectation,
-        request: { time: `${day}T12:00:00Z`, ...request },
+        request: { time: now, ...request },
         ...(options.existente ? { resource: options.existente } : {}),
         functionMocks: [
           {
