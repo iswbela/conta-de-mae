@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import {
   AtSign,
   BellOff,
+  RefreshCw,
   ChevronRight,
   Download,
   FileSpreadsheet,
@@ -51,7 +52,7 @@ export default function Configuracoes({
   onStores,
   enjoei,
   onSaveEnjoei,
-  reminderOff,
+  reminders,
   onSaveReminder,
   saveError,
   loadFailed,
@@ -69,8 +70,8 @@ export default function Configuracoes({
   onStores: () => void;
   enjoei: string;
   onSaveEnjoei: (handle: string) => Promise<boolean>;
-  reminderOff: boolean;
-  onSaveReminder: (off: boolean) => Promise<boolean>;
+  reminders: { cost: boolean; stock: boolean };
+  onSaveReminder: (kind: "cost" | "stock", off: boolean) => Promise<boolean>;
   saveError: string;
   loadFailed: boolean;
   onBack: () => void;
@@ -148,29 +149,42 @@ export default function Configuracoes({
           description="Avisos que aparecem quando você abre o app."
         >
           <div className="card">
-            <label className="settings-row file">
-              <span className="settings-icon" aria-hidden="true">
-                <BellOff size={20} />
-              </span>
-              <span className="row-main">
-                <span className="row-title">
-                  Desativar aviso de peças sem valor de compra
+            {(
+              [
+                [
+                  "cost",
+                  <BellOff size={20} />,
+                  "Desativar aviso de peças sem valor de compra",
+                  "As peças continuam aparecendo no Resumo e no Estoque.",
+                ],
+                [
+                  "stock",
+                  <RefreshCw size={20} />,
+                  "Desativar aviso de atualizar o estoque",
+                  "O botão Enjoei no Estoque continua disponível.",
+                ],
+              ] as const
+            ).map(([kind, icon, title, detail]) => (
+              <label key={kind} className="settings-row file">
+                <span className="settings-icon" aria-hidden="true">
+                  {icon}
                 </span>
-                <span className="row-sub">
-                  As peças continuam aparecendo no Resumo e no Estoque.
+                <span className="row-main">
+                  <span className="row-title">{title}</span>
+                  <span className="row-sub">{detail}</span>
                 </span>
-              </span>
-              <input
-                type="checkbox"
-                checked={reminderOff}
-                disabled={savingReminder || loadFailed}
-                onChange={async (e) => {
-                  setSavingReminder(true);
-                  await onSaveReminder(e.target.checked);
-                  setSavingReminder(false);
-                }}
-              />
-            </label>
+                <input
+                  type="checkbox"
+                  checked={reminders[kind]}
+                  disabled={savingReminder || loadFailed}
+                  onChange={async (e) => {
+                    setSavingReminder(true);
+                    await onSaveReminder(kind, e.target.checked);
+                    setSavingReminder(false);
+                  }}
+                />
+              </label>
+            ))}
           </div>
         </Section>
         <Section

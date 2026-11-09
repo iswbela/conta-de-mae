@@ -27,6 +27,7 @@ import Dialog from "./Dialog";
 import SaleDialog, { ReceiveDialog } from "./SaleDialog";
 import AvulsoDialog from "./AvulsoDialog";
 import CostReview, { type Phase, reviewKey } from "./CostReview";
+import StockReminder, { stockKey } from "./StockReminder";
 import {
   DEMO_KEY,
   DEMO_PROFILE_KEY,
@@ -87,6 +88,7 @@ type Sheet =
   | { type: "sale" | "receive"; record: Record }
   | { type: "avulso"; record: Record; isNew: boolean }
   | { type: "enjoei" }
+  | { type: "stock" }
   | { type: "review"; ids: string[]; start?: Phase };
 export default function App() {
   const [uid, setUid] = useState(""),
@@ -99,6 +101,7 @@ export default function App() {
     [stores, setStores] = useState<Store[]>([]),
     [enjoei, setEnjoei] = useState(""),
     [reminderOff, setReminderOff] = useState(false),
+    [stockOff, setStockOff] = useState(false),
     [profileLoaded, setProfileLoaded] = useState(false),
     [loaded, setLoaded] = useState({ records: false, stores: false }),
     [draft, setDraft] = useState<Record | null>(null),
@@ -124,7 +127,8 @@ export default function App() {
   const migrated = useRef(false);
   // Conta e dia em que o aviso de peças sem valor de compra já foi conferido
   // nesta abertura do app: fechado pelo X, só volta ao recarregar.
-  const offered = useRef("");
+  const offered = useRef(""),
+    stockOffered = useRef("");
   const openSheet = (next: Sheet) => {
     if ("record" in next)
       original.current = records.find((x) => x.id === next.record.id);
@@ -149,6 +153,7 @@ export default function App() {
     setStores([]);
     setEnjoei("");
     setReminderOff(false);
+    setStockOff(false);
     setProfileLoaded(false);
     setLoaded({ records: false, stores: false });
     migrated.current = false;
@@ -157,6 +162,7 @@ export default function App() {
         const p = parseProfile(localStorage.getItem(DEMO_PROFILE_KEY));
         setEnjoei(p.enjoei);
         setReminderOff(!!p.costReminderOff);
+        setStockOff(!!p.stockReminderOff);
       } catch {
         // Perfil inválido na demonstração: começa vazio.
       }
@@ -218,6 +224,7 @@ export default function App() {
       (p) => {
         setEnjoei(p.enjoei);
         setReminderOff(!!p.costReminderOff);
+        setStockOff(!!p.stockReminderOff);
         setProfileLoaded(true);
       },
       fail,
@@ -275,24 +282,32 @@ export default function App() {
     document.addEventListener("visibilitychange", check);
     return () => document.removeEventListener("visibilitychange", check);
   }, []);
-  // Ao abrir o app, oferece revisar as peças sem valor de compra, a não ser
-  // que o lembrete esteja desativado ou que neste navegador a pessoa tenha
-  // pedido para lembrar amanhã. Confere uma vez por abertura e por dia.
+  // Avisos ao abrir o app, um depois do outro, cada um conferido uma vez por
+  // abertura e por dia: primeiro as peças sem valor de compra (só se houver
+  // alguma), depois atualizar o estoque pelo Enjoei. Cada um pula se estiver
+  // desativado ou se neste navegador a pessoa pediu para lembrar amanhã.
   useEffect(() => {
     const owner = demo ? "demo" : uid;
     if (!owner || !loaded.records || !profileLoaded || loadFailed) return;
     if (sheet || restore || route.name === "editar") return;
-    if (offered.current === owner + day) return;
-    offered.current = owner + day;
-    if (reminderOff) return;
-    try {
-      if (!reviewDue(localStorage.getItem(reviewKey(owner)), day)) return;
-    } catch {
-      // Sem armazenamento, o aviso aparece a cada abertura.
+    const due = (key: string) => {
+      try {
+        return reviewDue(localStorage.getItem(key), day);
+      } catch {
+        // Sem armazenamento, o aviso aparece a cada abertura.
+        return true;
+      }
+    };
+    if (offered.current !== owner + day) {
+      offered.current = owner + day;
+      const pending = missingCost(records);
+      if (!reminderOff && pending.length && due(reviewKey(owner)))
+        return openSheet({ type: "review", ids: pending.map((r) => r.id) });
     }
-    const pending = missingCost(records);
-    if (pending.length)
-      openSheet({ type: "review", ids: pending.map((r) => r.id) });
+    if (stockOffered.current !== owner + day) {
+      stockOffered.current = owner + day;
+      if (!stockOff && due(stockKey(owner))) openSheet({ type: "stock" });
+    }
   }, [
     uid,
     demo,
@@ -300,14 +315,16 @@ export default function App() {
     profileLoaded,
     loadFailed,
     reminderOff,
+    stockOff,
     day,
     sheet,
     restore,
     route,
   ]);
-  const snoozeReview = () => {
+  // Lembrar amanhã: guarda o dia neste navegador e fecha o aviso.
+  const snooze = (key: (owner: string) => string) => () => {
     try {
-      localStorage.setItem(reviewKey(demo ? "demo" : uid), today());
+      localStorage.setItem(key(demo ? "demo" : uid), today());
     } catch {
       // Sem armazenamento, o aviso volta na próxima abertura.
     }
@@ -422,22 +439,36 @@ export default function App() {
     }
   }
   // O documento do perfil é gravado inteiro: cada ajuste leva os demais.
-  // costReminderOff só vai junto quando ativo, para o @ continuar gravando
-  // com regras que ainda não conhecem esse campo.
-  const profileWith = (handle: string, off: boolean): Profile =>
-    off ? { enjoei: handle, costReminderOff: true } : { enjoei: handle };
-  async function saveReminder(off: boolean): Promise<boolean> {
+  // Os lembretes só vão junto quando desativados, para o @ continuar
+  // gravando com regras que ainda não conhecem esses campos.
+  const profileWith = (
+    handle: string,
+    cost: boolean,
+    stock: boolean,
+  ): Profile => ({
+    enjoei: handle,
+    ...(cost ? { costReminderOff: true } : {}),
+    ...(stock ? { stockReminderOff: true } : {}),
+  });
+  async function saveReminder(
+    kind: "cost" | "stock",
+    off: boolean,
+  ): Promise<boolean> {
     setError("");
     try {
-      const next = profileWith(enjoei, off);
+      const next = profileWith(
+        enjoei,
+        kind === "cost" ? off : reminderOff,
+        kind === "stock" ? off : stockOff,
+      );
       validateProfile(next);
       if (demo) localStorage.setItem(DEMO_PROFILE_KEY, JSON.stringify(next));
       else {
         if (!uid) throw Error("Entre na sua conta.");
         await saveProfile(uid, next);
       }
-      setReminderOff(off);
-      setNotice(off ? "Lembrete desativado." : "Lembrete ativado.");
+      (kind === "cost" ? setReminderOff : setStockOff)(off);
+      setNotice(off ? "Aviso desativado." : "Aviso ativado.");
       return true;
     } catch (err) {
       setError(cloudMessage(err));
@@ -447,7 +478,7 @@ export default function App() {
   async function saveEnjoei(handle: string): Promise<boolean> {
     setError("");
     try {
-      const next = profileWith(handle, reminderOff);
+      const next = profileWith(handle, reminderOff, stockOff);
       validateProfile(next);
       if (demo) localStorage.setItem(DEMO_PROFILE_KEY, JSON.stringify(next));
       else {
@@ -719,7 +750,7 @@ export default function App() {
           onStores={() => go({ name: "lojas" })}
           enjoei={enjoei}
           onSaveEnjoei={saveEnjoei}
-          reminderOff={reminderOff}
+          reminders={{ cost: reminderOff, stock: stockOff }}
           onSaveReminder={saveReminder}
           saveError={error}
           loadFailed={loadFailed}
@@ -821,7 +852,7 @@ export default function App() {
           <CostReview
             ids={sheet.ids}
             start={sheet.start}
-            onSnooze={snoozeReview}
+            onSnooze={snooze(reviewKey)}
             records={records}
             stores={stores}
             busy={busy}
@@ -834,6 +865,14 @@ export default function App() {
               setSheet(null);
               setError("");
             }}
+          />
+        )}
+        {sheet?.type === "stock" && (
+          <StockReminder
+            handle={enjoei}
+            onUpdate={() => openSheet({ type: "enjoei" })}
+            onSnooze={snooze(stockKey)}
+            onClose={() => setSheet(null)}
           />
         )}
         {sheet?.type === "avulso" && (

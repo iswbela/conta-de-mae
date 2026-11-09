@@ -26,9 +26,14 @@ export type Record = {
   // Código do anúncio no Enjoei, para comparar com o perfil da usuária.
   enjoeiId?: string;
 };
-// Configurações da conta: o perfil no Enjoei, sem o @, e se o aviso diário
-// das peças sem valor de compra foi desativado (ausente = ativo).
-export type Profile = { enjoei: string; costReminderOff?: boolean };
+// Configurações da conta: o perfil no Enjoei, sem o @, e se os avisos ao
+// abrir o app foram desativados (ausente = ativo): peças sem valor de
+// compra e atualizar o estoque pelo Enjoei.
+export type Profile = {
+  enjoei: string;
+  costReminderOff?: boolean;
+  stockReminderOff?: boolean;
+};
 export type StoreType =
   "brecho" | "bazar" | "feira" | "site" | "rede" | "fisica" | "outro";
 export type Store = {

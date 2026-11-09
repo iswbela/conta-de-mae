@@ -2777,3 +2777,11 @@ fieldset.plain > legend {
     animation: none;
   }
 }
+
+/* Aviso de atualizar o estoque, sem perfil do Enjoei. */
+.owed-total.stock-note {
+  display: block;
+  line-height: 1.5;
+  font-size: 13px;
+  color: var(--amber-dark);
+}

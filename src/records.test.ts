@@ -305,10 +305,20 @@ describe("perfil", () => {
       validateProfile({ enjoei: "", costReminderOff: true }),
     ).not.toThrow();
     expect(() => validateProfile({ enjoei: "loja" })).not.toThrow();
+    expect(() =>
+      validateProfile({
+        enjoei: "loja",
+        costReminderOff: true,
+        stockReminderOff: true,
+      }),
+    ).not.toThrow();
   });
   it("rejeita valores estranhos no lembrete", () => {
     expect(() =>
       validateProfile({ enjoei: "", costReminderOff: "sim" }),
+    ).toThrow();
+    expect(() =>
+      validateProfile({ enjoei: "", stockReminderOff: 1 }),
     ).toThrow();
     expect(() => validateProfile({ enjoei: "", outro: true })).toThrow();
   });

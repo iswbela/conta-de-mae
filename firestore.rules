@@ -62,8 +62,9 @@ service cloud.firestore {
   match /users/{uid}/settings/{id} {
    allow read, delete: if allowed(uid);
    allow create, update: if allowed(uid) && id == 'profile'
-    && request.resource.data.keys().hasOnly(['enjoei','costReminderOff'])
+    && request.resource.data.keys().hasOnly(['enjoei','costReminderOff','stockReminderOff'])
     && (!('costReminderOff' in request.resource.data) || request.resource.data.costReminderOff is bool)
+    && (!('stockReminderOff' in request.resource.data) || request.resource.data.stockReminderOff is bool)
     && request.resource.data.enjoei is string
     && request.resource.data.enjoei.matches('^([a-z0-9._-]{1,60})?$');
   }
