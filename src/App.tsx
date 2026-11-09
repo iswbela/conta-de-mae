@@ -19,10 +19,13 @@ import {
   downloadCsv,
   presetPeriod,
   today,
+  missingCost,
+  reviewDue,
 } from "./domain";
 import Dialog from "./Dialog";
 import SaleDialog, { ReceiveDialog } from "./SaleDialog";
 import AvulsoDialog from "./AvulsoDialog";
+import CostReview, { reviewKey } from "./CostReview";
 import {
   DEMO_KEY,
   DEMO_PROFILE_KEY,
@@ -81,7 +84,8 @@ const tabLabel: { [t in Tab]: string } = {
 type Sheet =
   | { type: "sale" | "receive"; record: Record }
   | { type: "avulso"; record: Record; isNew: boolean }
-  | { type: "enjoei" };
+  | { type: "enjoei" }
+  | { type: "review"; ids: string[] };
 export default function App() {
   const [uid, setUid] = useState(""),
     [email, setEmail] = useState(""),
@@ -108,14 +112,15 @@ export default function App() {
       stores: Store[];
     } | null>(null),
     [loadFailed, setLoadFailed] = useState(false),
-    [lastTab, setLastTab] = useState<Tab>("estoque");
+    [lastTab, setLastTab] = useState<Tab>("estoque"),
+    [day, setDay] = useState(today);
   const { route, go, back } = useRoute();
   const original = useRef<Record | undefined>(undefined);
   const photos = demo ? demoPhotos : cloudPhotos;
   const photoOwner = demo ? null : uid;
   const migrated = useRef(false);
   const openSheet = (next: Sheet) => {
-    if (next.type !== "enjoei")
+    if ("record" in next)
       original.current = records.find((x) => x.id === next.record.id);
     setError("");
     setSheet(next);
@@ -250,6 +255,32 @@ export default function App() {
       }
     })();
   }, [loaded, loadFailed]);
+  // Com o app aberto de um dia para o outro, a volta à tela conta como uma
+  // nova abertura.
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState === "visible") setDay(today());
+    };
+    document.addEventListener("visibilitychange", check);
+    return () => document.removeEventListener("visibilitychange", check);
+  }, []);
+  // Na primeira abertura do dia, oferece revisar as peças sem valor de
+  // compra. A conferência fica marcada mesmo sem pendências.
+  useEffect(() => {
+    const owner = demo ? "demo" : uid;
+    if (!owner || !loaded.records || loadFailed || sheet || restore) return;
+    if (route.name === "editar") return;
+    const key = reviewKey(owner);
+    try {
+      if (!reviewDue(localStorage.getItem(key), day)) return;
+      localStorage.setItem(key, day);
+    } catch {
+      return;
+    }
+    const pending = missingCost(records);
+    if (pending.length)
+      openSheet({ type: "review", ids: pending.map((r) => r.id) });
+  }, [uid, demo, loaded.records, loadFailed, day, sheet, restore, route]);
   // O @ informado ao criar a conta só pode ser gravado depois da liberação.
   useEffect(() => {
     if (demo || !uid || !profileLoaded) return;
@@ -719,6 +750,23 @@ export default function App() {
             onSaveStore={saveStore}
             onSave={saveSynced}
             onClose={() => setSheet(null)}
+          />
+        )}
+        {sheet?.type === "review" && (
+          <CostReview
+            ids={sheet.ids}
+            records={records}
+            stores={stores}
+            busy={busy}
+            saveError={error}
+            onSave={(r, previous) => {
+              original.current = previous;
+              return save(r);
+            }}
+            onClose={() => {
+              setSheet(null);
+              setError("");
+            }}
           />
         )}
         {sheet?.type === "avulso" && (

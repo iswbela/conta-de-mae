@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { cents, profit, movements, type Record } from "./domain";
+import {
+  cents,
+  profit,
+  movements,
+  missingCost,
+  reviewDue,
+  type Record,
+} from "./domain";
 const piece: Record = {
   id: "1",
   name: "Vestido",
@@ -226,4 +233,29 @@ describe("períodos prontos", () => {
     }));
   it("todo o período não tem limites", () =>
     expect(presetPeriod("all", "2026-11-04")).toEqual({ start: "", end: "" }));
+});
+describe("revisão de valor de compra", () => {
+  const sem = { ...piece, cost: null };
+  it("lista só peças sem valor e sem a marca de já tinha", () => {
+    const list = missingCost([
+      { ...sem, id: "a" },
+      { ...sem, id: "b", historical: true },
+      { ...piece, id: "c" },
+      { ...sem, id: "d", kind: "expense" },
+      { ...sem, id: "e", cost: 0 },
+    ]);
+    expect(list.map((r) => r.id)).toEqual(["a"]);
+  });
+  it("começa pelas mais antigas", () =>
+    expect(
+      missingCost([
+        { ...sem, id: "novo", date: "2026-11-05" },
+        { ...sem, id: "velho", date: "2026-01-02" },
+      ]).map((r) => r.id),
+    ).toEqual(["velho", "novo"]));
+  it("avisa uma vez por dia", () => {
+    expect(reviewDue(null, "2026-11-09")).toBe(true);
+    expect(reviewDue("2026-11-08", "2026-11-09")).toBe(true);
+    expect(reviewDue("2026-11-09", "2026-11-09")).toBe(false);
+  });
 });

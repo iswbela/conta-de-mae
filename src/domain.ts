@@ -256,6 +256,17 @@ export function groupStock(records: Record[]) {
       .sort((a, b) => b.received.localeCompare(a.received)),
   };
 }
+// Peças sem valor de compra e sem a marca "já tinha": o lucro delas não
+// aparece. As mais antigas primeiro, na ordem em que entraram no estoque.
+export const missingCost = (records: Record[]) =>
+  records
+    .filter((r) => r.kind === "piece" && !r.historical && r.cost === null)
+    .sort(
+      (a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name),
+    );
+// O aviso da revisão aparece uma vez por dia: só se ainda não foi visto hoje.
+export const reviewDue = (lastShown: string | null, on: string) =>
+  lastShown !== on;
 export type StockOrder = "recentes" | "antigas" | "maior" | "menor" | "nome";
 export const stockOrders: StockOrder[] = [
   "recentes",

@@ -2512,3 +2512,132 @@ fieldset.plain > legend {
   font-size: 16px;
   font-weight: 600;
 }
+
+/* Revisão das peças sem valor de compra */
+.thumb-stack {
+  display: flex;
+  flex: none;
+}
+.thumb-stack > .thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 2px solid var(--bg);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+.thumb-stack > .thumb + .thumb {
+  margin-left: -14px;
+}
+.review-preview strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.footnote.center {
+  margin-top: -10px;
+  text-align: center;
+}
+.review-progress {
+  height: 6px;
+  margin-top: -8px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+.review-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--primary);
+  transition: width 0.2s ease;
+}
+.review-piece {
+  gap: 14px;
+}
+.review-piece .thumb {
+  width: 76px;
+  height: 76px;
+}
+.review-piece strong {
+  font-size: 16px;
+  font-weight: 700;
+}
+.review-piece b {
+  font-weight: 600;
+  color: var(--text-2);
+}
+.or-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -8px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.or-divider::before,
+.or-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.review-done {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.review-done-icon {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.review-done h3 {
+  font: 800 22px/1.2 var(--nunito);
+}
+.review-done p {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.review-summary {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.review-summary:empty {
+  display: none;
+}
+.review-summary li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  font-size: 15px;
+}
+.review-summary li + li {
+  border-top: 1px solid var(--divider);
+}
+.review-summary li > span:nth-child(2) {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+.review-summary small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.review-summary strong {
+  font: 800 16px var(--nunito);
+}
+.flow.neutral {
+  background: var(--divider);
+  color: var(--text-2);
+}
